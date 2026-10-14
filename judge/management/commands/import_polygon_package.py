@@ -16,6 +16,9 @@ class Command(BaseCommand):
         parser.add_argument('--update', help='update the problem if it exists', action='store_true')
         parser.add_argument('--authors', help='username of problem author', nargs='*')
         parser.add_argument('--curators', help='username of problem curator', nargs='*')
+        parser.add_argument('--header-after', action='store_true',
+                            help='bai "viet lop theo dac ta": giu nguyen header, entry rong, '
+                                 'chen header vao CUOI bai nop (xem docs/09-polygon-import.md 5b.1)')
 
     def handle(self, *args, **options):
         # Force using English
@@ -49,6 +52,7 @@ class Command(BaseCommand):
                 curators=problem_curators,
                 do_update=options['update'],
                 interactive=True,
+                header_after=options['header_after'],
             )
             importer.run()
         except ImportPolygonError as e:

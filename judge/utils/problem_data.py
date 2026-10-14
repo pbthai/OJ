@@ -212,19 +212,28 @@ class ProblemDataCompiler(object):
             if case.grader_args:
                 grader_args = json.loads(case.grader_args)
 
+            # HCMUS: tách ra hàm riêng để nhánh signature dùng chung. Trước đây
+            # file_io chỉ sinh ở nhánh standard, nên bài vừa chấm theo chữ ký lớp vừa
+            # đọc dữ liệu từ file (main.h dùng ifstream) nhập xong là đọc stdin rỗng
+            # và mọi bài nộp ra WA. Cũng nhận trường hợp chỉ có MỘT chiều là file:
+            # máy chấm xử lý input và output độc lập nhau.
+            def them_file_io(init, grader_args):
+                if grader_args.get('io_method') != 'file':
+                    return
+                vao = grader_args.get('io_input_file', '')
+                ra = grader_args.get('io_output_file', '')
+                if vao == '' and ra == '':
+                    raise ProblemDataError(_('You must specify both input and output files.'))
+                if (vao != '' and not isinstance(vao, str)) or (ra != '' and not isinstance(ra, str)):
+                    raise ProblemDataError(_('Input/Output file must be a string.'))
+                init['file_io'] = {}
+                if vao != '':
+                    init['file_io']['input'] = vao
+                if ra != '':
+                    init['file_io']['output'] = ra
+
             if case.grader == 'standard':
-                if grader_args.get('io_method') == 'file':
-                    if grader_args.get('io_input_file', '') == '' or grader_args.get('io_output_file', '') == '':
-                        raise ProblemDataError(_('You must specify both input and output files.'))
-
-                    if not isinstance(grader_args['io_input_file'], str) or \
-                            not isinstance(grader_args['io_output_file'], str):
-                        raise ProblemDataError(_('Input/Output file must be a string.'))
-
-                    init['file_io'] = {}
-                    init['file_io']['input'] = grader_args['io_input_file']
-                    init['file_io']['output'] = grader_args['io_output_file']
-
+                them_file_io(init, grader_args)
                 self.make_run_multi_grader(init, case, grader_args)
                 return
 
@@ -257,6 +266,13 @@ class ProblemDataCompiler(object):
                 # Check: https://github.com/DMOJ/judge-server/issues/730
                 if grader_args.get('allow_main', False):
                     init['signature_grader']['allow_main'] = True
+                # HCMUS: bài "viết lớp theo đặc tả" cần header nằm ở CUỐI bài nộp, vì main()
+                # của giám khảo dùng trực tiếp lớp do thí sinh định nghĩa. Xem
+                # judge-server/dmoj/graders/signature.py. Bật bằng grader_args
+                # {"header_after": true}; khi đó file entry phải rỗng.
+                if grader_args.get('header_after', False):
+                    init['signature_grader']['header_after'] = True
+                them_file_io(init, grader_args)
                 self.make_run_multi_grader(init, case, grader_args)
                 return
 

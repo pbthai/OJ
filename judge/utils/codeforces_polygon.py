@@ -276,7 +276,11 @@ class PolygonImporter:
             do_update: bool = False,
             interactive: bool = True,
             config=None,
+            header_after: bool = False,
     ):
+        # Bài "viết lớp theo đặc tả": header giữ nguyên, entry rỗng, header chèn vào
+        # CUỐI bài nộp. Không tự đoán được từ package nên phải nói rõ lúc import.
+        self.header_after = header_after
         # Check if pandoc is available
         if not shutil.which('pandoc'):
             raise ImportPolygonError('pandoc not installed')
@@ -376,6 +380,31 @@ class PolygonImporter:
             raise ImportPolygonError(f'only .h solution-asset resource is supported, got {path}')
 
         content = self.package.read(path).decode('utf-8')
+        header_name = os.path.basename(path)
+
+        if self.header_after:
+            # Bài VIẾT LỚP. main() của giám khảo dùng trực tiếp lớp do thí sinh định
+            # nghĩa, nên không tách được: header phải vào CUỐI bài nộp và nguyên vẹn,
+            # còn entry phải rỗng. Khác hẳn bài viết hàm ở nhánh dưới, nơi phần khai
+            # báo trước main đã đủ cho main biên dịch. Xem docs/09-polygon-import.md §5b.1.
+            if re.search(r'^[ \t]*(?:int|signed)\s+main\s*\(', content, re.MULTILINE) is None:
+                raise ImportPolygonError(
+                    f'--header-after nhung khong thay main() trong {path}. Bai viet lop phai co '
+                    f'main() cua giam khao nam ngay trong header.')
+            self.meta['grader'] = 'signature'
+            self.meta['header_after'] = True
+            self.meta['custom_grader'] = os.path.join(self.meta['tmp_dir'].name, 'grader_entry.cpp')
+            with open(self.meta['custom_grader'], 'w') as f:
+                f.write('// Co y de rong. Voi header_after, main() cua giam khao nam trong\n'
+                        f'// {header_name} va duoc chen vao CUOI bai nop, tuc cung don vi dich\n'
+                        '// voi lop cua thi sinh. File entry chi de thoa giao keo cua DMOJ.\n')
+            self.meta['custom_header'] = os.path.join(self.meta['tmp_dir'].name, header_name)
+            with open(self.meta['custom_header'], 'w') as f:
+                f.write(content)
+            self.log(f'Found grader header {header_name}. Use signature grader with header_after '
+                     f'(entry rong, header={header_name} giu nguyen).')
+            return True
+
         match = re.search(r'^[ \t]*(?:int|signed)\s+main\s*\(', content, re.MULTILINE)
         if match is None:
             raise ImportPolygonError(
@@ -387,7 +416,6 @@ class PolygonImporter:
         closes = len(re.findall(r'^\s*#\s*endif\b', decl, re.MULTILINE))
         decl += '\n' + '#endif\n' * max(0, opens - closes)
 
-        header_name = os.path.basename(path)
         self.meta['grader'] = 'signature'
         self.meta['custom_grader'] = os.path.join(self.meta['tmp_dir'].name, 'grader_entry.cpp')
         with open(self.meta['custom_grader'], 'w') as f:
@@ -673,18 +701,27 @@ class PolygonImporter:
         self.log(f'Parsed {len(self.meta["batches"])} batches and {len(self.meta["normal_cases"])} normal tests!')
 
         self.meta['grader_args'] = {}
+        if self.meta.get('header_after'):
+            self.meta['grader_args']['header_after'] = True
         judging = self.root.find('.//judging')
         if judging is not None:
             io_input_file = judging.get('input-file', '')
             io_output_file = judging.get('output-file', '')
 
-            if io_input_file != '' and io_output_file != '':
+            # HCMUS: nhận cả khi gói CHỈ khai báo file vào. Bài OOP của Khoa hay có
+            # main.h đọc bằng ifstream("input.txt") rồi vẫn in ra màn hình, tức chỉ có
+            # input-file. Bản cũ đòi đủ cả hai nên bỏ qua lặng lẽ, bài nhập xong đọc
+            # stdin rỗng và mọi bài nộp ra WA. Máy chấm vốn xử lý hai chiều độc lập
+            # (judge-server/dmoj/executors/base_executor.py:306-330).
+            if io_input_file != '' or io_output_file != '':
                 self.log('Use File IO.')
-                self.log('Input file:', io_input_file)
-                self.log('Output file:', io_output_file)
+                self.log('Input file:', io_input_file or '(stdin)')
+                self.log('Output file:', io_output_file or '(stdout)')
                 self.meta['grader_args']['io_method'] = 'file'
-                self.meta['grader_args']['io_input_file'] = io_input_file
-                self.meta['grader_args']['io_output_file'] = io_output_file
+                if io_input_file != '':
+                    self.meta['grader_args']['io_input_file'] = io_input_file
+                if io_output_file != '':
+                    self.meta['grader_args']['io_output_file'] = io_output_file
 
             # Polygon run-count=N: output luot i lam input luot i+1,
             # checker cham output luot cuoi (vd bai giao tiep 2 pha ALICE/BOB).
