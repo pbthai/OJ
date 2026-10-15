@@ -590,9 +590,11 @@ MASTER = r"""\documentclass[12pt,a4paper,oneside]{article}
 
 \textbf{Date: %(month)s %(day)d$^{%(ord)s}$, %(year)d}
 
-\vspace{1 cm}
+%% Bỏ tiêu đề OVERVIEW: với bộ 12 bài thì mục lục dài thêm một dòng tiêu đề là
+%% tràn sang trang hai. \contentsname để rỗng nên \tableofcontents cũng không tự in
+%% tiêu đề nào (các .sty đặt nó thành OVERVIEW, MASTER ghi đè).
+\vspace{0.6cm}
 
-\textbf{\large OVERVIEW}
 \renewcommand*\contentsname{\empty}
 \vspace{-1.5cm}
 \tableofcontents
