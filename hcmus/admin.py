@@ -17,6 +17,8 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _, ngettext
 
+from judge.admin.contest import ContestAdmin as _ContestAdminGoc
+from judge.models import Contest
 from hcmus.models import (CalendarEvent, ContestPrinter, HomeSection, JudgeSwitch, PermSet,
                           WarMessage,
                           Printer, PrintRequest, Ranking, RankingContest, SidebarSection,
@@ -890,3 +892,40 @@ class WarMessageAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+# ---------------------------------------------------------------------------
+# Tên kỳ thi nhiều dòng
+# ---------------------------------------------------------------------------
+# Tên kỳ thi dài tràn ngang đầu trang đề PDF. Cho người ra đề tự chọn chỗ ngắt
+# bằng cách gõ xuống dòng ngay trong ô tên: hcmus/statement_pdf.py đổi ký tự
+# xuống dòng thành lệnh ngắt dòng của LaTeX, còn trên web thì HTML gộp khoảng
+# trắng nên thí sinh vẫn thấy tên liền một dòng.
+#
+# Ô tên mặc định là <input type="text">, trình duyệt không cho gõ xuống dòng vào
+# đó, nên đổi sang <textarea> hai dòng. Đăng ký lại ContestAdmin thay vì sửa
+# judge/admin/contest.py để lần merge upstream sau khỏi xung đột.
+class _FormTenNhieuDong(_ContestAdminGoc.form):
+    def clean_name(self):
+        ten = self.cleaned_data.get('name') or ''
+        # Trình duyệt gửi textarea về dạng \r\n; chuẩn hoá để trong CSDL chỉ có \n,
+        # và bỏ dòng trống kẻo tên có khoảng trắng thừa khi web gộp lại.
+        dong = [d.strip() for d in re.split(r'\r\n|\r|\n', ten) if d.strip()]
+        return '\n'.join(dong)
+
+
+admin.site.unregister(Contest)
+
+
+@admin.register(Contest)
+class ContestAdmin(_ContestAdminGoc):
+    form = _FormTenNhieuDong
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == 'name':
+            kwargs['widget'] = forms.Textarea(attrs={
+                'rows': 2, 'style': 'width: 40em; resize: vertical;',
+                'placeholder': 'Xuống dòng ở đây thì đề PDF ngắt dòng ở đúng chỗ đó; '
+                               'trên web vẫn hiện liền một dòng.',
+            })
+        return super().formfield_for_dbfield(db_field, request, **kwargs)

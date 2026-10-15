@@ -160,6 +160,28 @@ def tex_escape(text):
     return ''.join(TEX_SPECIAL.get(c, c) for c in str(text))
 
 
+def _cac_dong(text):
+    return [d.strip() for d in re.split(r'\r\n|\r|\n', str(text)) if d.strip()]
+
+
+def tex_escape_ten_ky_thi(text):
+    """Như tex_escape, nhưng ký tự XUỐNG DÒNG trong tên kỳ thi thành lệnh ngắt dòng.
+
+    Tên kỳ thi dài thì tràn ngang đầu trang, mà chỗ ngắt đẹp thì chỉ người ra đề
+    biết. Cho họ tự chọn bằng cách gõ xuống dòng ngay trong ô tên. Chọn ký tự
+    xuống dòng chứ không chọn `\\\\` vì HTML gộp mọi khoảng trắng: trên web thí
+    sinh vẫn thấy tên liền một dòng, không thấy ký tự lạ nào, và không phải sửa
+    chỗ nào trong template lõi.
+    """
+    return r' \\ '.join(tex_escape(d) for d in _cac_dong(text))
+
+
+def ten_ky_thi_mot_dong(text):
+    """Tên kỳ thi gộp về một dòng. Dùng cho chân trang: ngắt dòng ở đó đẩy số
+    trang lạc lên dòng trên, đã thấy khi thử."""
+    return tex_escape(' '.join(_cac_dong(text)))
+
+
 # Placeholder tạm để ký tự $ và ~ THẬT không bị nhầm là toán.
 _DOLLAR = '\x00HCMUSDOLLAR\x00'
 _TILDE = '\x00HCMUSTILDE\x00'
@@ -554,6 +576,8 @@ MASTER = r"""\documentclass[12pt,a4paper,oneside]{article}
 \providecommand{\AnhTrangBia}{\includegraphics[width=\RongLogoBia]{\LogoBia}}
 
 \contest{%(contest)s}{}{}
+%% Chân trang giữ tên một dòng: ngắt ở đây thì số trang lạc lên dòng trên.
+\fancyfoot[L]{\textit{%(contest_motdong)s} | Problem \Alph{problem}: \problemname}
 
 \begin{document}
 \thispagestyle{empty}
@@ -597,7 +621,8 @@ def build_tex(data, workdir, sty_name=DEFAULT_STY):
     d = data['date']
     master = MASTER % {
         'sty': sty_name[:-4] if sty_name.endswith('.sty') else sty_name,
-        'contest': tex_escape(data['name']),
+        'contest': tex_escape_ten_ky_thi(data['name']),
+        'contest_motdong': ten_ky_thi_mot_dong(data['name']),
         'month': d.strftime('%B'), 'day': d.day, 'ord': _ordinal(d.day),
         'year': d.year,
         'inputs': '\n'.join(inputs),
