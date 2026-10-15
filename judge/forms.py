@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import zipfile
@@ -9,6 +10,7 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, RegexValidator
 from django.db.models import Q
@@ -566,13 +568,31 @@ class CustomAuthenticationForm(AuthenticationForm, SocialAuthMixin):
 
     def clean(self):
         username = self.cleaned_data.get('username')
+        # HCMUS: sau khi dang nhap sai, khoa chinh username do vai giay truoc khi cho
+        # thu lai. Khoa theo USERNAME (khong theo IP) de mot phong thi chung mot NAT
+        # khong bi mot nguoi go sai lam khoa ca phong. Chan ngay day, TRUOC buoc bam
+        # mat khau, nen cung cat chi phi CPU khi cung mot tai khoan bi doi lien tuc.
+        cooldown = getattr(settings, 'HCMUS_LOGIN_COOLDOWN', 5)
+        cd_key = None
+        if username:
+            cd_key = 'hcmus_login_cd:' + hashlib.sha256(username.lower().encode('utf-8')).hexdigest()
+            if cooldown and cache.get(cd_key):
+                raise forms.ValidationError(
+                    _('Bạn vừa nhập sai. Vui lòng đợi %(s)d giây rồi thử lại.'),
+                    code='throttled', params={'s': cooldown},
+                )
         try:
             user = User.objects.get(username=username)
         except User.DoesNotExist:
             user = None
         if user is not None:
             self.confirm_login_allowed(user)
-        return super(CustomAuthenticationForm, self).clean()
+        try:
+            return super(CustomAuthenticationForm, self).clean()
+        except forms.ValidationError:
+            if cd_key and cooldown:
+                cache.set(cd_key, 1, cooldown)
+            raise
 
     def confirm_login_allowed(self, user):
         if user.profile.is_banned:
