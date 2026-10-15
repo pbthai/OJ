@@ -109,6 +109,12 @@
     {% if not submission.is_graded %}
         {% if (request.user == submission.user.user and not request.official_contest_mode) or perms.judge.abort_any_submission %}
             <div id="abort-button">
+                <style>
+                    /* HCMUS: nut Cancel to do (gradient danger) de thi sinh thay ro day la thao tac huy */
+                    #abort-button input.button { background: linear-gradient(to bottom, #d9534f 0, #c9302c 100%) repeat-x; }
+                    #abort-button input.button:hover, #abort-button input.button:active { background: #c9302c; }
+                </style>
+
                 <br>
                 <hr class="half-hr">
                 <br>
