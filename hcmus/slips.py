@@ -36,68 +36,71 @@ def _draw_slip(pdf, x, y, row, title, contest, url, index, total):
         pdf.set_dash_pattern(dash=1.5, gap=1.5)
         pdf.rect(x, y, CELL_W, CELL_H)
 
-    pdf.set_xy(cx, y + 5)
-    pdf.set_font('Sans', 'B', 11)
-    pdf.set_text_color(12, 72, 143)                     # navy nhận diện trường
-    pdf.cell(CELL_W - 2 * pad, 5, title)
-    line_y = y + 10
-    if contest:
-        pdf.set_xy(cx, line_y)
-        pdf.set_font('Sans', '', 9.5)
-        pdf.set_text_color(60)
-        pdf.cell(CELL_W - 2 * pad, 4.5, contest)
-        line_y += 5.5
-    pdf.set_draw_color(12, 72, 143)
-    pdf.line(cx, line_y + 1, x + CELL_W - pad, line_y + 1)
+    # Cắt mọi nội dung theo đúng ô phiếu: tên đội/trường/kỳ thi dài quá thì phần
+    # vượt biên bị ẩn, không tràn đè sang phiếu bên cạnh (tên quá dài ráng chịu).
+    with pdf.rect_clip(x, y, CELL_W, CELL_H):
+        pdf.set_xy(cx, y + 5)
+        pdf.set_font('Sans', 'B', 11)
+        pdf.set_text_color(12, 72, 143)                     # navy nhận diện trường
+        pdf.cell(CELL_W - 2 * pad, 5, title)
+        line_y = y + 10
+        if contest:
+            pdf.set_xy(cx, line_y)
+            pdf.set_font('Sans', '', 9.5)
+            pdf.set_text_color(60)
+            pdf.cell(CELL_W - 2 * pad, 4.5, contest)
+            line_y += 5.5
+        pdf.set_draw_color(12, 72, 143)
+        pdf.line(cx, line_y + 1, x + CELL_W - pad, line_y + 1)
 
-    ty = line_y + 4.5
-    room = (row.get('room') or '').strip()
-    if room:                                            # phòng thi: nổi bật, dễ xếp phiếu
-        pdf.set_xy(cx, ty)
-        pdf.set_font('Sans', 'B', 10)
-        pdf.set_text_color(150, 60, 30)
-        pdf.cell(CELL_W - 2 * pad, 5, f'Phòng thi: {room}')
-        ty += 5.7
-    if row.get('name'):
-        pdf.set_xy(cx, ty)
-        pdf.set_font('Sans', 'B', 12)
-        pdf.set_text_color(0)
-        pdf.cell(CELL_W - 2 * pad, 6, row['name'])
-        ty += 6.5
-    if row.get('school'):
+        ty = line_y + 4.5
+        room = (row.get('room') or '').strip()
+        if room:                                            # phòng thi: nổi bật, dễ xếp phiếu
+            pdf.set_xy(cx, ty)
+            pdf.set_font('Sans', 'B', 10)
+            pdf.set_text_color(150, 60, 30)
+            pdf.cell(CELL_W - 2 * pad, 5, f'Phòng thi: {room}')
+            ty += 5.7
+        if row.get('name'):
+            pdf.set_xy(cx, ty)
+            pdf.set_font('Sans', 'B', 12)
+            pdf.set_text_color(0)
+            pdf.cell(CELL_W - 2 * pad, 6, row['name'])
+            ty += 6.5
+        if row.get('school'):
+            pdf.set_xy(cx, ty)
+            pdf.set_font('Sans', '', 8.5)              # trường tên dài nên thu nhỏ chút
+            pdf.set_text_color(90)
+            pdf.cell(CELL_W - 2 * pad, 4.5, row['school'])
+            ty += 5.5
+
+        label_w = 24
+        ty += 2
         pdf.set_xy(cx, ty)
         pdf.set_font('Sans', '', 9.5)
         pdf.set_text_color(90)
-        pdf.cell(CELL_W - 2 * pad, 4.5, row['school'])
-        ty += 5.5
+        pdf.cell(label_w, 7, 'Username')
+        pdf.set_font('Mono', 'B', 15)
+        pdf.set_text_color(0)
+        pdf.cell(CELL_W - 2 * pad - label_w, 7, row['username'])
+        ty += 8.5
+        pdf.set_xy(cx, ty)
+        pdf.set_font('Sans', '', 9.5)
+        pdf.set_text_color(90)
+        pdf.cell(label_w, 7, 'Password')
+        pdf.set_font('Mono', 'B', 15)
+        pdf.set_text_color(0)
+        pdf.set_char_spacing(1.2)
+        pdf.cell(CELL_W - 2 * pad - label_w, 7, row['password'])
+        pdf.set_char_spacing(0)
 
-    label_w = 24
-    ty += 2
-    pdf.set_xy(cx, ty)
-    pdf.set_font('Sans', '', 9.5)
-    pdf.set_text_color(90)
-    pdf.cell(label_w, 7, 'Username')
-    pdf.set_font('Mono', 'B', 15)
-    pdf.set_text_color(0)
-    pdf.cell(CELL_W - 2 * pad - label_w, 7, row['username'])
-    ty += 8.5
-    pdf.set_xy(cx, ty)
-    pdf.set_font('Sans', '', 9.5)
-    pdf.set_text_color(90)
-    pdf.cell(label_w, 7, 'Password')
-    pdf.set_font('Mono', 'B', 15)
-    pdf.set_text_color(0)
-    pdf.set_char_spacing(1.2)
-    pdf.cell(CELL_W - 2 * pad - label_w, 7, row['password'])
-    pdf.set_char_spacing(0)
-
-    pdf.set_xy(cx, y + CELL_H - 9)
-    pdf.set_font('Mono', '', 10.5)
-    pdf.set_text_color(12, 72, 143)
-    pdf.cell(CELL_W - 2 * pad - 14, 5, url)
-    pdf.set_font('Sans', '', 8)
-    pdf.set_text_color(150)
-    pdf.cell(14, 5, f'{index}/{total}', align='R')
+        pdf.set_xy(cx, y + CELL_H - 9)
+        pdf.set_font('Mono', '', 10.5)
+        pdf.set_text_color(12, 72, 143)
+        pdf.cell(CELL_W - 2 * pad - 14, 5, url)
+        pdf.set_font('Sans', '', 8)
+        pdf.set_text_color(150)
+        pdf.cell(14, 5, f'{index}/{total}', align='R')
 
 
 def make_slips_pdf(rows, title='FIT-HCMUS Online Judge', contest='',
