@@ -921,6 +921,10 @@ admin.site.unregister(Contest)
 @admin.register(Contest)
 class ContestAdmin(_ContestAdminGoc):
     form = _FormTenNhieuDong
+    # Lần đăng ký lại này chạy SAU khối thêm inline ở trên và ghi đè nó, nên phải
+    # mang theo các inline của hcmus (in theo kỳ thi + link bảng xếp hạng công khai),
+    # không thì trang sửa kỳ thi mất hai mục đó. Đã từng mất thật.
+    inlines = list(_ContestAdminGoc.inlines) + [ContestPrinterInline, PublicScoreboardInline]
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == 'name':
