@@ -366,11 +366,16 @@
                                 {{ _('Change your avatar') }}
                             </a>
                         </td></tr>
+                        {# HCMUS: ẩn link đổi mật khẩu khi đang thi (official_contest_mode)
+                           hoặc khi tài khoản không có email — khớp với guard ở
+                           CustomPasswordChangeView. #}
+                        {% if not request.official_contest_mode and request.user.email %}
                         <tr><td>
                             <a href="{{ url('password_change') }}" class="inline-header">
                                 {{ _('Change your password') }}
                             </a>
                         </td></tr>
+                        {% endif %}
                         {% if can_download_data %}
                             <tr><td>
                                 <a href="{{ url('user_prepare_data') }}" class="inline-header">

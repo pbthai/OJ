@@ -6,6 +6,7 @@ from operator import attrgetter, itemgetter
 
 import pytz
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -176,6 +177,22 @@ class CustomLoginView(LoginView):
 
 class CustomPasswordChangeView(PasswordChangeView):
     template_name = 'registration/password_change_form.html'
+
+    def dispatch(self, request, *args, **kwargs):
+        # HCMUS: chặn người dùng tự đổi mật khẩu khi ĐANG THI (official_contest_mode,
+        # máy thi luôn bật) hoặc khi tài khoản KHÔNG CÓ EMAIL (lỡ quên mật khẩu mới
+        # thì không có đường khôi phục). Admin đổi hộ qua trang quản trị vẫn được.
+        if request.user.is_authenticated:
+            khong_email = not (getattr(request.user, 'email', '') or '').strip()
+            if getattr(request, 'official_contest_mode', False) or khong_email:
+                if khong_email and not getattr(request, 'official_contest_mode', False):
+                    loi = _('Tài khoản chưa có email nên không tự đổi mật khẩu được. '
+                            'Cần đổi thì liên hệ ban tổ chức.')
+                else:
+                    loi = _('Không đổi được mật khẩu trong thời gian thi.')
+                messages.error(request, loi)
+                return HttpResponseRedirect(reverse('user_edit_profile'))
+        return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
         self.request.session['password_pwned'] = False
