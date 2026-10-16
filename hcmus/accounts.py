@@ -38,8 +38,12 @@ HEADER_ALIASES = {
     'email': 'email', 'mail': 'email', 'thu': 'email',
     # Phòng thi: CHỈ để in lên phiếu (xếp phiếu theo phòng). Không đụng tài khoản.
     'room': 'room', 'phong': 'room', 'phongthi': 'room', 'lab': 'room',
+    # Điểm thi: nơi dự thi khi contest tổ chức ở nhiều nơi (tầng trên của phòng).
+    # Header dạng ASCII không dấu như các alias trên: diemthi / examsite / site...
+    'diemthi': 'exam_site', 'examsite': 'exam_site', 'site': 'exam_site',
+    'diadiem': 'exam_site', 'noithi': 'exam_site',
 }
-COLS = ['username', 'password', 'name', 'school', 'email', 'room']
+COLS = ['username', 'password', 'name', 'school', 'email', 'room', 'exam_site']
 
 # Bộ ký tự tên đăng nhập, lấy theo mặc định của Django. Cốt để chặn khoảng trắng
 # và tab: dán nhầm định dạng thì cả dòng thành một "tên đăng nhập" khổng lồ.
@@ -509,6 +513,7 @@ def run_batch(text, mode='batch', org_slug='', display_name=False, email_domain=
     for row in rows:
         username = row['username']
         name, school, room = row['name'], row['school'], row['room']
+        exam_site = row.get('exam_site', '')
         email = resolve_email(row['email'], username, email_domain)
         password = row['password'] or (passwords or {}).get(username) or gen_pass()
         skip = dict(row, password='', status='')
@@ -673,14 +678,19 @@ def run_batch(text, mode='batch', org_slug='', display_name=False, email_domain=
                                         '"đổi mật khẩu"')
                     status = ' '.join(phan)
 
-                # Lưu phòng thi để tính năng in bài in lên header phiếu. Chỉ lưu khi
-                # có nhập room; không nhập thì giữ nguyên (không xoá room cũ).
+                # Lưu phòng thi và điểm thi cho tính năng in. Chỉ ghi field nào có
+                # nhập; không nhập thì giữ nguyên giá trị cũ (không xoá).
+                dat = {}
                 if room:
+                    dat['room'] = room
+                if exam_site:
+                    dat['exam_site'] = exam_site
+                if dat:
                     from hcmus.models import TeamRoom
-                    TeamRoom.objects.update_or_create(profile=user.profile,
-                                                      defaults={'room': room})
+                    TeamRoom.objects.update_or_create(profile=user.profile, defaults=dat)
                 results.append({'username': username, 'password': password, 'name': name,
-                                'school': school, 'email': email, 'room': room, 'status': status})
+                                'school': school, 'email': email, 'room': room,
+                                'exam_site': exam_site, 'status': status})
         except Exception as e:  # noqa: BLE001  một dòng hỏng không được làm sập cả mẻ
             results.append({**skip, 'status': f'LỖI: {e}'})
 
@@ -740,11 +750,12 @@ def results_csv(results):
     """Kết quả -> chuỗi CSV (utf-8-sig để Excel mở đúng tiếng Việt)."""
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(['username', 'password', 'name', 'school', 'email', 'room', 'status'])
+    w.writerow(['username', 'password', 'name', 'school', 'email', 'room',
+                'exam_site', 'status'])
     for r in results:
         w.writerow([r.get('username', ''), r.get('password', ''), r.get('name', ''),
                     r.get('school', ''), r.get('email', ''), r.get('room', ''),
-                    r.get('status', '')])
+                    r.get('exam_site', ''), r.get('status', '')])
     return '﻿' + buf.getvalue()
 
 
@@ -893,7 +904,7 @@ def du_doan(items, do_create=False, do_update=False, do_reset=False, passwords=N
                 tt_txt = 'sẽ bỏ qua: đã có tài khoản'
         out.append({'username': it['username'], 'password': pw, 'name': it['name'],
                     'school': it['school'], 'email': it['email'], 'room': it['room'],
-                    'status': tt_txt})
+                    'exam_site': it.get('exam_site', ''), 'status': tt_txt})
     return out
 
 

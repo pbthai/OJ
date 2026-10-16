@@ -46,6 +46,15 @@
         </div>
     </div>
 
+    {% if not xem_het %}
+        <div style="margin-bottom: 12px; padding: 7px 11px; border-radius: 6px; background: #eef3fb; border: 1px solid #cdd9ee; font-size: .9em;">
+            {% if diem_thi %}
+                {{ _('Bạn chỉ thấy yêu cầu in từ điểm thi của mình:') }} <b>{{ diem_thi }}</b>.
+            {% else %}
+                {{ _('Tài khoản của bạn chưa gán điểm thi, nên chỉ thấy yêu cầu từ các tài khoản cũng chưa gán điểm thi. Nếu kỳ thi tổ chức nhiều nơi, báo quản trị gán điểm thi cho bạn.') }}
+            {% endif %}
+        </div>
+    {% endif %}
     <form method="get" style="margin-bottom: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
         <div>
             <label style="display: block; font-size: .88em; font-weight: 600;">{{ _('Phòng') }}</label>
@@ -81,6 +90,7 @@
         <thead>
             <tr>
                 <th>{{ _('Lúc') }}</th>
+                <th>{{ _('Điểm thi') }}</th>
                 <th>{{ _('Phòng') }}</th>
                 <th>{{ _('Đội') }}</th>
                 <th>{{ _('Bản in') }}</th>
@@ -94,6 +104,7 @@
         {% for it in items %}
             <tr>
                 <td style="white-space: nowrap;">{{ it.created|date("H:i:s") }}</td>
+                <td>{{ it.exam_site or '—' }}</td>
                 <td><b>{{ it.room or '—' }}</b></td>
                 <td>{{ it.team or it.profile }}</td>
                 <td>{{ it.problem or '—' }}</td>

@@ -949,8 +949,9 @@ def _xep_hang_in(profile, cp, code, language_name, pygments_name, problem_label,
 
     team = profile.display_name
     room = TeamRoom.room_of(profile.id)
+    exam_site = TeamRoom.exam_site_of(profile.id)
     common = dict(profile=profile, submission=submission, contest_id=contest_id,
-                  team=team, room=room, problem=(problem_label or '')[:100],
+                  team=team, room=room, exam_site=exam_site, problem=(problem_label or '')[:100],
                   language=(language_name or '')[:40], pygments=(pygments_name or '')[:40],
                   source=code)
 
@@ -1520,10 +1521,20 @@ def war_action(request, pk, hanh_dong):
 @user_passes_test(_co_quyen_giam_thi)
 def print_queue(request):
     """Hàng đợi in cho giám thị: lọc theo phòng, tải PDF, đánh dấu đã in."""
-    from hcmus.models import PrintRequest
+    from hcmus.models import PrintRequest, TeamRoom
 
-    qs = (PrintRequest.objects.select_related('contest', 'profile__user', 'printed_by__user')
-          .order_by('status', 'created'))
+    # Giám thị in chỉ thấy yêu cầu từ ĐIỂM THI của chính mình. Superuser và người có
+    # quyền view_all_print_sites (điều phối trung tâm) xem mọi điểm. Khớp không phân
+    # biệt hoa thường để 'HCMUS' và 'hcmus' vẫn gộp; điểm thi để trống (thi một nơi)
+    # khớp các yêu cầu cũng để trống, nên vẫn thấy hết như trước.
+    xem_het = request.user.is_superuser or request.user.has_perm('hcmus.view_all_print_sites')
+    diem_thi = None if xem_het else TeamRoom.exam_site_of(request.user.profile.id)
+
+    def trong_diem(q):
+        return q if diem_thi is None else q.filter(exam_site__iexact=diem_thi)
+
+    qs = trong_diem(PrintRequest.objects.select_related('contest', 'profile__user', 'printed_by__user')
+                    .order_by('status', 'created'))
     phong = (request.GET.get('phong') or '').strip()
     trang_thai = (request.GET.get('tt') or PrintRequest.QUEUED).strip()
     contest = (request.GET.get('contest') or '').strip()
@@ -1541,7 +1552,7 @@ def print_queue(request):
     # Đã đo trên dữ liệu thật của kỳ thi: 177 mục đổ ra menu trong khi chỉ có 9 phòng
     # và 1 kỳ thi. set() ở ngoài là lớp chắn thứ hai, phòng khi sau này ai đó bỏ
     # .order_by() đi.
-    tat_ca = PrintRequest.objects.all()
+    tat_ca = trong_diem(PrintRequest.objects.all())
     cac_phong = sorted({p for p in tat_ca.order_by()
                         .values_list('room', flat=True).distinct() if p})
     cac_contest = sorted({k for k in tat_ca.exclude(contest=None).order_by()
@@ -1554,9 +1565,22 @@ def print_queue(request):
         'phong': phong,
         'tt': trang_thai,
         'contest': contest,
-        'so_cho': PrintRequest.objects.filter(status=PrintRequest.QUEUED).count(),
+        'diem_thi': diem_thi,
+        'xem_het': xem_het,
+        'so_cho': trong_diem(PrintRequest.objects.filter(status=PrintRequest.QUEUED)).count(),
         'STATUS': PrintRequest.STATUS,
     })
+
+
+def _pr_trong_tam(request, pk):
+    """Lấy PrintRequest theo pk nhưng GÁC theo điểm thi của giám thị: người không
+    xem-hết chỉ với tới yêu cầu cùng điểm thi của mình (khớp không phân biệt hoa
+    thường; điểm trống khớp điểm trống). Ngoài phạm vi thì 404, không lộ là có tồn tại."""
+    from hcmus.models import PrintRequest, TeamRoom
+    qs = PrintRequest.objects.all()
+    if not (request.user.is_superuser or request.user.has_perm('hcmus.view_all_print_sites')):
+        qs = qs.filter(exam_site__iexact=TeamRoom.exam_site_of(request.user.profile.id))
+    return get_object_or_404(qs, pk=pk)
 
 
 @user_passes_test(_co_quyen_giam_thi)
@@ -1565,7 +1589,7 @@ def print_download(request, pk):
     from hcmus import printing
     from hcmus.models import PrintRequest
 
-    pr = get_object_or_404(PrintRequest, pk=pk)
+    pr = _pr_trong_tam(request, pk)
     # Trạng thái từ chối nay có hai nguồn: quá trần trang, và giám thị bấm "không in
     # được" (kẹt giấy, in hỏng). Khoá tải về theo trạng thái sẽ cướp mất bản in của
     # đúng tình huống thứ hai, nên cho tải về mọi trạng thái; in hay không là việc của
@@ -1589,7 +1613,7 @@ def print_mark(request, pk):
     from django.http import HttpResponseRedirect
     from hcmus.models import PrintRequest
 
-    pr = get_object_or_404(PrintRequest, pk=pk)
+    pr = _pr_trong_tam(request, pk)
     if pr.status == PrintRequest.QUEUED:
         pr.danh_dau_da_in(request.user.profile)
         _tat_tin_bot_cua_ban_in(pr, request.user.profile)
@@ -1624,7 +1648,7 @@ def print_reject(request, pk):
     from django.http import HttpResponseRedirect
     from hcmus.models import PrintRequest
 
-    pr = get_object_or_404(PrintRequest, pk=pk)
+    pr = _pr_trong_tam(request, pk)
     if pr.status == PrintRequest.QUEUED:
         pr.status = PrintRequest.REJECTED
         pr.printed_by = request.user.profile

@@ -466,6 +466,10 @@ class TeamRoom(models.Model):
     profile = models.OneToOneField(Profile, on_delete=models.CASCADE,
                                    related_name='team_room', verbose_name=_('user'))
     room = models.CharField(max_length=60, blank=True, verbose_name=_('room'))
+    # Điểm thi: nơi tài khoản dự thi khi kỳ thi tổ chức ở nhiều nơi. Tầng trên của
+    # room (một điểm thi gồm nhiều phòng). Nạp từ cột exam_site của công cụ cấp tài
+    # khoản; để trống khi thi một điểm. Giám thị in bị gác theo đúng field này.
+    exam_site = models.CharField(max_length=60, blank=True, verbose_name=_('exam site'))
     updated = models.DateTimeField(auto_now=True, verbose_name=_('last updated'))
 
     class Meta:
@@ -485,6 +489,11 @@ class TeamRoom(models.Model):
     @classmethod
     def room_of(cls, profile_id):
         return dict(cls.objects.filter(profile_id=profile_id).values_list('profile_id', 'room')).get(profile_id, '')
+
+    @classmethod
+    def exam_site_of(cls, profile_id):
+        return dict(cls.objects.filter(profile_id=profile_id)
+                    .values_list('profile_id', 'exam_site')).get(profile_id, '')
 
 
 class Printer(models.Model):
@@ -535,6 +544,7 @@ class PrintRequest(models.Model):
                                 related_name='+', verbose_name=_('contest'))
     team = models.CharField(max_length=100, blank=True, verbose_name=_('team'))
     room = models.CharField(max_length=60, blank=True, verbose_name=_('room'))
+    exam_site = models.CharField(max_length=60, blank=True, verbose_name=_('exam site'))
     problem = models.CharField(max_length=100, blank=True, verbose_name=_('problem'))
     language = models.CharField(max_length=40, blank=True, verbose_name=_('language'))
     pages = models.PositiveIntegerField(default=0, verbose_name=_('pages'))
@@ -555,7 +565,10 @@ class PrintRequest(models.Model):
         verbose_name = _('print request')
         verbose_name_plural = _('print requests')
         ordering = ['-created']
-        permissions = (('view_print_queue', _('View the in-contest print queue')),)
+        permissions = (
+            ('view_print_queue', _('View the in-contest print queue')),
+            ('view_all_print_sites', _('See print requests from every exam site')),
+        )
 
     def __str__(self):
         return f'{self.team or self.profile} — {self.problem} ({self.get_status_display()})'

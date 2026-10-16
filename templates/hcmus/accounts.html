@@ -98,12 +98,14 @@
                 <h3>Danh sách tài khoản</h3>
                 <p class="ta-note" style="margin-bottom:.6em">
                     Mỗi dòng một người, các cột ngăn bằng dấu phẩy hoặc TAB theo thứ tự
-                    <code>username,password,name,school,email,room</code>. Có dòng tiêu đề
-                    cũng được. Bỏ trống <code>password</code> thì hệ thống tự sinh.
-                    Chỉ cần cột <code>username</code> là chạy được.
+                    <code>username,password,name,school,email,room,exam_site</code>. Có dòng
+                    tiêu đề cũng được. Bỏ trống <code>password</code> thì hệ thống tự sinh.
+                    Chỉ cần cột <code>username</code> là chạy được. Cột <code>exam_site</code>
+                    là điểm thi (dùng khi thi nhiều nơi); giám thị in chỉ thấy yêu cầu từ
+                    điểm thi của mình. Thi một nơi thì để trống.
                 </p>
                 <textarea class="ta-list" name="text"
-                          placeholder="team01,,HCMUS-StarterTrio,HCMUS,,Lab i52&#10;team02,,HCMUS-DoiTuongThuy,HCMUS,,Lab i61">{{ keep_text or '' }}</textarea>
+                          placeholder="team01,,HCMUS-StarterTrio,HCMUS,,Lab i52,HCMUS&#10;team02,,HCMUS-DoiTuongThuy,HCMUS,,Lab i61,HCMUS">{{ keep_text or '' }}</textarea>
                 <div class="ta-row" style="margin-top:.8em">
                     <label>… hoặc tải file lên</label>
                     <input type="file" name="file" accept=".csv,.txt,text/csv,text/plain">
@@ -152,6 +154,7 @@
                         <th>Email</th>
                         <th>Đơn vị</th>
                         <th>Phòng</th>
+                        <th>Điểm thi</th>
                         <th>Tình trạng</th>
                         {% if may_edit_accounts %}
                             <th>Tài khoản đang có trên hệ thống</th>
@@ -167,6 +170,7 @@
                             <td>{{ it.email }}</td>
                             <td>{{ it.school }}</td>
                             <td>{{ it.room }}</td>
+                            <td>{{ it.exam_site }}</td>
                             <td class="{% if it.tinh_trang == 'chua-co' %}ta-new{% elif it.tinh_trang in ('da-co-ten', 'da-co-email') %}ta-old{% else %}ta-bad{% endif %}">
                                 {{ it.nhan }}
                             </td>

@@ -614,10 +614,10 @@ class PrinterAdmin(admin.ModelAdmin):
 class PrintRequestAdmin(admin.ModelAdmin):
     """Hàng đợi + log in bài (CHỈ XEM). In tự động nên đây để giám thị theo dõi và
     soát; muốn in lại thì thí sinh tự bấm 'In bài' lần nữa."""
-    list_display = ('created', 'team', 'room', 'problem', 'language', 'pages', 'status',
-                    'printed_by', 'printed_at', 'error')
-    list_filter = ('status', 'contest', 'room')
-    search_fields = ('team', 'room', 'problem')
+    list_display = ('created', 'team', 'exam_site', 'room', 'problem', 'language', 'pages',
+                    'status', 'printed_by', 'printed_at', 'error')
+    list_filter = ('status', 'contest', 'exam_site', 'room')
+    search_fields = ('team', 'room', 'exam_site', 'problem')
     date_hierarchy = 'created'
 
     def changelist_view(self, request, extra_context=None):
@@ -639,8 +639,9 @@ class PrintRequestAdmin(admin.ModelAdmin):
 class TeamRoomAdmin(admin.ModelAdmin):
     """Phòng thi của từng đội (in lên header phiếu in). Thường nạp tự động từ cột
     room của công cụ cấp tài khoản; sửa tay ở đây khi cần."""
-    list_display = ('profile', 'room', 'updated')
-    search_fields = ('profile__user__username', 'room')
+    list_display = ('profile', 'exam_site', 'room', 'updated')
+    search_fields = ('profile__user__username', 'room', 'exam_site')
+    list_filter = ('exam_site',)
     raw_id_fields = ('profile',)
 
 
