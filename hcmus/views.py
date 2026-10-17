@@ -1826,6 +1826,8 @@ def public_scoreboard(request, token):
         cache.set(cache_key, data, 20)
 
     now = timezone.now()
+    # Danh sách trường (từ tổ chức của mỗi đội) để lọc; rỗng nếu chưa đội nào gắn trường.
+    schools = sorted({r['org'] for r in data['rows'] if r.get('org')}, key=str.lower)
     return render(request, 'hcmus/public-scoreboard.html', {
         'title': f'Bảng xếp hạng — {contest.name}',
         'contest': contest,
@@ -1833,6 +1835,7 @@ def public_scoreboard(request, token):
         'problems': data['problems'],
         'rows': data['rows'],
         'frozen': data['frozen'],
+        'schools': schools,
         'running': contest.start_time <= now < contest.end_time,
     })
 

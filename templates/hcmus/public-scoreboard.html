@@ -109,6 +109,17 @@
                 Tải CSV
             </button>
         </p>
+        {% if schools %}
+        <p style="margin: 0 0 .8em">
+            <label>Lọc theo trường:
+                <select id="ps-school-filter" style="max-width: 22em">
+                    <option value="">Tất cả trường ({{ rows|length }} đội)</option>
+                    {% for s in schools %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+                </select>
+            </label>
+            <span id="ps-filter-count" style="margin-left:.5em; color: var(--ps-muted)"></span>
+        </p>
+        {% endif %}
         <div class="ps-wrap">
             <table class="ps" id="ps-table">
                 <thead>
@@ -122,7 +133,7 @@
                 </thead>
                 <tbody>
                     {% for r in rows %}
-                        <tr>
+                        <tr data-school="{{ r.org }}">
                             <td>{{ r.rank }}</td>
                             <td class="ps-team">{{ r.name }}
                                 {% if r.org %}<span class="ps-org">{{ r.org }}</span>{% endif %}
@@ -149,4 +160,20 @@
                 chưa công bố kết quả{% endif %}
         </p>
     {% endif %}
+    <script>
+    (function () {
+        var sel = document.getElementById('ps-school-filter');
+        if (!sel) return;
+        var count = document.getElementById('ps-filter-count');
+        sel.addEventListener('change', function () {
+            var v = sel.value, shown = 0;
+            document.querySelectorAll('#ps-table tbody tr').forEach(function (tr) {
+                var ok = !v || tr.getAttribute('data-school') === v;
+                tr.style.display = ok ? '' : 'none';
+                if (ok) shown++;
+            });
+            if (count) count.textContent = v ? ('— ' + shown + ' đội') : '';
+        });
+    })();
+    </script>
 {% endblock %}
