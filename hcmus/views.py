@@ -90,10 +90,12 @@ def build_payload(contest):
                 },
             })
         u = part.user
+        _org = u.organizations.first()
         teams.append({
             'username': u.user.username,
             'name': (u.username_display_override or u.user.first_name or u.user.username),
-            'org': (u.organizations.first().short_name if u.organizations.exists() else ''),
+            'org': (_org.short_name if _org else ''),
+            'school': (_org.name if _org else ''),
             'frozen': {'solved': int(part.frozen_score or 0), 'penalty': int(part.frozen_cumtime or 0)},
             'final': {'solved': int(part.score or 0), 'penalty': int(part.cumtime or 0)},
             'cells': cells,
@@ -833,7 +835,7 @@ def accounts_page(request):
         'allowed_orgs': [o.pk for o in _grantable_orgs(request.user)],
         # Tạo tổ chức MỚI trên site là việc của quản trị, không phải của một trang
         # cấp tài khoản.
-        'may_create_org': request.user.is_superuser,
+        'may_create_org': True,   # HCMUS: luôn lấy school làm tổ chức, tạo mới nếu chưa có
         'passwords': passwords,
         'contests': [c.key for c in _contest_objs(request.user, contest_keys)],
     })
@@ -1791,7 +1793,7 @@ def _public_rows(contest):
                 tries = cell['frozen']['tries'] if frozen else cell['final']['tries']
                 cells.append({'state': 'wa' if tries else 'none',
                               'top': f'{tries} lần' if tries else '', 'bottom': ''})
-        rows.append({'name': team['name'], 'org': team['org'],
+        rows.append({'name': team['name'], 'org': team.get('school') or team['org'],
                      'solved': totals['solved'], 'penalty': totals['penalty'], 'cells': cells})
 
     # Xếp hạng: nhiều bài hơn đứng trên, bằng bài thì ít phạt hơn đứng trên.

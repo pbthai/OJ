@@ -347,7 +347,9 @@ class Profile(models.Model):
 
     @cached_property
     def display_name(self):
-        return self.username_display_override or self.username
+        # HCMUS: mặc định hiện TÊN (first_name, vd tên đội) thay vì username trên
+        # scoreboard và mọi nơi; chỉ lùi về username khi không có tên nào.
+        return self.username_display_override or self.user.first_name or self.username
 
     @cached_property
     def has_enough_solves(self):

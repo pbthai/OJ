@@ -111,11 +111,9 @@
         </p>
         {% if schools %}
         <p style="margin: 0 0 .8em">
-            <label>Lọc theo trường:
-                <select id="ps-school-filter" style="max-width: 22em">
-                    <option value="">Tất cả trường ({{ rows|length }} đội)</option>
-                    {% for s in schools %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
-                </select>
+            <label>Lọc theo trường (gõ tiền tố tên trường):
+                <input type="text" id="ps-school-filter" style="max-width: 24em" autocomplete="off"
+                       placeholder="vd: University of Science / HCMUS / Fulbright...">
             </label>
             <span id="ps-filter-count" style="margin-left:.5em; color: var(--ps-muted)"></span>
         </p>
@@ -162,18 +160,20 @@
     {% endif %}
     <script>
     (function () {
-        var sel = document.getElementById('ps-school-filter');
-        if (!sel) return;
+        var inp = document.getElementById('ps-school-filter');
+        if (!inp) return;
         var count = document.getElementById('ps-filter-count');
-        sel.addEventListener('change', function () {
-            var v = sel.value, shown = 0;
+        function apply() {
+            var v = inp.value.trim().toLowerCase(), shown = 0;
             document.querySelectorAll('#ps-table tbody tr').forEach(function (tr) {
-                var ok = !v || tr.getAttribute('data-school') === v;
+                var sch = (tr.getAttribute('data-school') || '').toLowerCase();
+                var ok = !v || sch.indexOf(v) === 0;   // khop tien to
                 tr.style.display = ok ? '' : 'none';
                 if (ok) shown++;
             });
             if (count) count.textContent = v ? ('— ' + shown + ' đội') : '';
-        });
+        }
+        inp.addEventListener('input', apply);
     })();
     </script>
 {% endblock %}
