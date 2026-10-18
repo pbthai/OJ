@@ -2,16 +2,14 @@
    sinh thấy hướng dẫn thi. Đặt ở trang chủ nên KHÔNG đụng luồng đăng nhập lõi. #}
 {% if request.user.is_authenticated and page_obj.number == 1 %}
     <style>
-        .hd-box { margin: 1.1em .5em 1.4em; border-radius: 8px; padding: .8em 1.1em;
-                  border: 1px solid #cdd9ee; background: #eef3fb; }
+        /* Nền bán trong suốt + chữ thừa kế màu trang: đọc tốt ở cả nền sáng lẫn
+           tối, không cần media query (tránh lệch tông với theme của site). */
+        .hd-box { margin: 1.1em .5em 1.4em; border-radius: 6px; padding: .7em 1.05em;
+                  border: 1px solid rgba(90,130,180,.45); background: rgba(90,130,180,.10); }
         .hd-box .hd-title { font-weight: 700; font-size: 1.25em; margin: 0 0 .3em; }
         .hd-box ul { margin: .2em 0 0; padding-left: 1.3em; }
         .hd-box li { margin: .25em 0; }
-        .hd-proctor { border-color: #e4c7a0; background: #fdf6ec; }
-        @media (prefers-color-scheme: dark) {
-            .hd-box { background: #1c2733; border-color: #33465c; }
-            .hd-proctor { background: #2b2417; border-color: #5a4a2a; }
-        }
+        .hd-proctor { border-color: rgba(214,137,41,.55); background: rgba(214,137,41,.12); }
     </style>
     {% if request.user.has_perm('hcmus.view_print_queue') or request.user.has_perm('hcmus.use_war_room') %}
         <div class="hd-box hd-proctor">
@@ -24,7 +22,7 @@
         </div>
     {% elif not request.user.is_staff %}
         <div class="hd-box">
-            <div class="hd-title">Hướng dẫn thi</div>
+            <div class="hd-title">Hướng dẫn thí sinh</div>
             <ul>
                 <li>Vào kỳ thi và bấm <b>Tham gia</b> để bắt đầu tính giờ.</li>
                 <li>Nộp bài ở trang từng bài; kết quả chấm tự hiện, không cần tải lại trang.</li>
