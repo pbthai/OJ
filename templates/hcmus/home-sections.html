@@ -1,6 +1,8 @@
 {# Hướng dẫn theo vai trò ở đầu cột chính: giám thị thấy hướng dẫn giám thị, thí
-   sinh thấy hướng dẫn thi. Đặt ở trang chủ nên KHÔNG đụng luồng đăng nhập lõi. #}
-{% if request.user.is_authenticated and page_obj.number == 1 %}
+   sinh thấy hướng dẫn thi. Đặt ở trang chủ nên KHÔNG đụng luồng đăng nhập lõi.
+   Chỉ hiện ở chế độ thi (official_contest_mode = máy thi). Máy học không bật cờ này
+   nên dù có nhận file template cũng không hiện hộp hướng dẫn kỳ thi lên trang chủ. #}
+{% if request.user.is_authenticated and page_obj.number == 1 and request.official_contest_mode %}
     <style>
         /* Nền bán trong suốt + chữ thừa kế màu trang: đọc tốt ở cả nền sáng lẫn
            tối, không cần media query (tránh lệch tông với theme của site). */
