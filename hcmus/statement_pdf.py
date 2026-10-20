@@ -53,6 +53,8 @@ BUNDLED_STY = {
     'icpcVong.sty': 'ICPC theo vòng thi — như icpcHCMUS nhưng logo và banner khai ở đầu file, '
                     'đổi vòng thi chỉ sửa mấy dòng đầu',
     'icpc.sty': 'ICPC style gốc — logo ICPC hai bên, ẩn Memory limit',
+    'icpcMienNam.sty': 'ICPC vòng miền Nam — logo ICPC trái, HCMUS phải; chân trang bản '
+                       'quyền FIT@HCMUS + tên bài; bìa gọn cho đề nhiều bài (đã vá bố cục 12 bài)',
     'olpHCMUS.sty': 'Olympic Tin học — tiêu đề tiếng Việt, có mục Hướng dẫn giải',
 }
 DEFAULT_STY = 'icpcHCMUS.sty'

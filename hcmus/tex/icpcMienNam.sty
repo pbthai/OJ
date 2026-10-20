@@ -1,0 +1,39 @@
+% icpcMienNam.sty: icpcVong voi logo ICPC ben trai, HCMUS ben phai; hien Memory limit;
+% bia gon de muc luc 12 bai nam tron mot trang; tieu de muc khong bi bo lai cuoi trang;
+% chan trang: trai la dong ban quyen cua FIT@HCMUS, phai la ten bai va so trang.
+\ProvidesPackage{icpcMienNam}[2026/10/16]
+\newcommand{\LogoTrai}{ICPClogo.png}
+\newcommand{\LogoPhai}{HCMUSlogo.png}
+\newcommand{\RongLogoBia}{0.5\textwidth}
+\RequirePackage{icpcVong}
+
+% Hai dong gioi han (thoi gian, bo nho) lam hop cao hon nen sat ten bai; noi them.
+\afterproblemhead=5mm
+
+% Tieu de Input/Output/... giu lien voi doan hoac danh sach ngay sau no.
+% Ban goc chi co \nopagebreak, nhung itemize ngay sau van tu chen
+% \@beginparpenalty (-51), la cho ngat trang hop le.
+\def\@newsection#1#2{\DeclareRobustCommand{#1}{%
+{\beforeproblemsectioncaption\noindent\bf\problemsectionfont
+\textsf{#2}}%
+\nopagebreak\par\afterproblemsectioncaption\@afterheading}}
+\createsection{\InputFile}{\kw@Input}
+\createsection{\OutputFile}{\kw@Output}
+\createsection{\Interaction}{\kw@Interaction}
+\createsection{\Scoring}{\kw@Constraints}
+\createsection{\Notes}{\kw@Notes}
+
+% Chan trang. Ten ky thi da nam o dau trang nen khong lap lai o day.
+% Trai: dong ban quyen (yeu cau cua khoa, 16-10-2026). Phai: ten bai va so trang.
+% Hai dong cho khoi dung ten bai dai (J) o ben phai. fancyhdr dat moi o tren mot dong,
+% nen dung tabular, can [t]: dong dau thang hang voi ten bai. Keo chan trang len 6pt
+% (footskip mac dinh 30pt) de dong thu hai cach mep giay hon 8 mm khi in; footskip
+% khong doi \textheight nen cho ngat trang giu nguyen.
+\addtolength{\footskip}{-6pt}
+\newcommand{\DongBanQuyen}{\begin{tabular}[t]{@{}l@{}}%
+  \textcopyright\ 2026 FIT@HCMUS. All rights reserved.\\
+  Sharing without FIT@HCMUS's permission is prohibited.\end{tabular}}
+\AtBeginDocument{%
+  \fancyfoot[L]{\footnotesize\itshape\DongBanQuyen}%
+  \fancyfoot[R]{\footnotesize\textit{Problem \Alph{problem}: \problemname}\quad\thepage}%
+}
