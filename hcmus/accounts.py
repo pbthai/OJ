@@ -908,12 +908,26 @@ def du_doan(items, do_create=False, do_update=False, do_reset=False, passwords=N
     return out
 
 
+def _diem_thi_cua(r):
+    return (r.get('exam_site') or '').strip()
+
+
 def build_zip(results, contest_note='', want_slips=False, slip=None, ghi_chu=''):
-    """Gói ZIP trả về cho người chạy: CSV + các PDF nếu có tích in."""
+    """Gói ZIP trả về cho người chạy: CSV + các PDF nếu có tích in.
+
+    Tách theo điểm thi: ngoài bộ file chung (tai-khoan.csv, phieu-dang-nhap.pdf) cho
+    cả mẻ, nếu có từ hai điểm thi trở lên thì thêm thư mục theo-diem-thi/ với mỗi điểm
+    một file CSV và một file phiếu riêng. Phiếu lại ngắt trang theo phòng (xem slips.py).
+    """
     import zipfile
+    from django.utils.text import slugify
     from hcmus import badges, slips as slips_mod
 
     slip = slip or {}
+    slip_title = slip.get('title') or 'FIT-HCMUS Online Judge'
+    slip_contest = slip.get('contest', '')
+    slip_url = slip.get('url', '')
+
     csv_text = results_csv(results)
     if ghi_chu:
         csv_text += ghi_chu
@@ -922,8 +936,7 @@ def build_zip(results, contest_note='', want_slips=False, slip=None, ghi_chu='')
         su_kien = (slip.get('contest') or slip.get('title') or 'FIT-HCMUS Online Judge')
         try:
             pdf_bytes = slips_mod.make_slips_pdf(
-                results, title=slip.get('title') or 'FIT-HCMUS Online Judge',
-                contest=slip.get('contest', ''), url=slip.get('url', ''))
+                results, title=slip_title, contest=slip_contest, url=slip_url)
             badge_bytes = badges.make_badges_pdf(results, event=su_kien,
                                                  copies=slip.get('copies', 3))
             tent_bytes = badges.make_tents_pdf(results, event=su_kien)
@@ -933,6 +946,14 @@ def build_zip(results, contest_note='', want_slips=False, slip=None, ghi_chu='')
             csv_text += ('\n# KHÔNG có phieu-dang-nhap.pdf: không dòng nào có mật khẩu mới.\n'
                          '# Phiếu chỉ in được tài khoản vừa tạo hoặc vừa đổi mật khẩu.\n'
                          '# Xem cột trạng thái ở trên để biết vì sao từng dòng bị bỏ qua.\n')
+
+    # Danh sách điểm thi (khác rỗng), giữ thứ tự xuất hiện. Chỉ tách khi có >= 2 điểm.
+    cac_diem = []
+    for r in results:
+        s = _diem_thi_cua(r)
+        if s and s not in cac_diem:
+            cac_diem.append(s)
+    tach_theo_diem = len(cac_diem) >= 2
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
@@ -945,6 +966,30 @@ def build_zip(results, contest_note='', want_slips=False, slip=None, ghi_chu='')
             z.writestr('the-deo-ten.pdf', badge_bytes)
         if tent_bytes:
             z.writestr('bang-ten-ban.pdf', tent_bytes)
+
+        if tach_theo_diem:
+            da_dung = {}
+            for s in cac_diem:
+                rows_s = [r for r in results if _diem_thi_cua(r) == s]
+                # slugify (NFKD) bỏ rơi 'đ/Đ' (không phân rã được), nên đổi tay trước
+                sl = slugify(s.replace('Đ', 'D').replace('đ', 'd'),
+                             allow_unicode=False) or 'diem-thi'
+                if sl in da_dung:                 # hai tên điểm thi khác nhau cùng slug
+                    da_dung[sl] += 1
+                    sl = f'{sl}-{da_dung[sl]}'
+                else:
+                    da_dung[sl] = 1
+                z.writestr(f'theo-diem-thi/tai-khoan--{sl}.csv',
+                           results_csv(rows_s).encode('utf-8'))
+                if want_slips and pdf_bytes is not None:
+                    try:
+                        pdf_s = slips_mod.make_slips_pdf(
+                            rows_s, title=slip_title, contest=slip_contest, url=slip_url)
+                    except Exception:  # noqa: BLE001  điểm này lỗi thì bỏ, không phá cả gói
+                        pdf_s = None
+                    if pdf_s:
+                        z.writestr(f'theo-diem-thi/phieu-dang-nhap--{sl}.pdf', pdf_s)
+
         if contest_note:
             z.writestr('cap-quyen-contest.txt', contest_note.encode('utf-8'))
     return buf.getvalue()

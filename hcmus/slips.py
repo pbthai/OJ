@@ -103,18 +103,27 @@ def _draw_slip(pdf, x, y, row, title, contest, url, index, total):
         pdf.cell(14, 5, f'{index}/{total}', align='R')
 
 
+def _slip_sort_key(r):
+    """Gom theo điểm thi rồi tới phòng thi; thiếu điểm/phòng thì dồn xuống cuối.
+    Sort ổn định nên trong cùng một phòng vẫn giữ thứ tự nhập vào."""
+    site = (r.get('exam_site') or '').strip()
+    room = (r.get('room') or '').strip()
+    return (not site, site, not room, room)
+
+
 def make_slips_pdf(rows, title='FIT-HCMUS Online Judge', contest='',
                    url='https://coding.fit.hcmus.edu.vn'):
-    """rows: list dict có username + password (+ name/school tuỳ chọn). Trả về bytes
-    PDF, hoặc None nếu không có dòng nào kèm mật khẩu (vd cả mẻ đều bị bỏ qua)."""
+    """rows: list dict có username + password (+ name/school/room/exam_site tuỳ chọn).
+    Trả về bytes PDF, hoặc None nếu không có dòng nào kèm mật khẩu (vd cả mẻ bị bỏ qua).
+
+    Ngắt trang theo (điểm thi, phòng thi): mỗi phòng bắt đầu ở một trang mới, nên khi
+    phát phiếu không bị dính hai phòng trên cùng một trang. Phần cuối trang của phòng
+    trước để trống, đổi lại việc cắt và phát theo phòng gọn hơn."""
     from fpdf import FPDF
     rows = [r for r in rows if r.get('username') and r.get('password')]
     if not rows:
         return None
-    # Xếp phiếu theo phòng để phát theo phòng cho tiện; phiếu không có phòng dồn
-    # xuống cuối. Sort ổn định nên trong cùng phòng vẫn giữ thứ tự nhập vào.
-    rows = sorted(rows, key=lambda r: (not (r.get('room') or '').strip(),
-                                       (r.get('room') or '').strip()))
+    rows = sorted(rows, key=_slip_sort_key)
     fonts = _fonts()
     pdf = FPDF(orientation='P', unit='mm', format='A4')
     pdf.set_auto_page_break(False)
@@ -125,11 +134,19 @@ def make_slips_pdf(rows, title='FIT-HCMUS Online Judge', contest='',
     pdf.set_title(f'{title} — phiếu đăng nhập')
 
     per_page = COLS * ROWS
+    total = len(rows)
+    pos = per_page                 # ép mở trang mới ngay ở dòng đầu
+    cur_key = None
     for i, row in enumerate(rows):
-        if i % per_page == 0:
+        key = ((row.get('exam_site') or '').strip(), (row.get('room') or '').strip())
+        if key != cur_key:         # sang phòng mới (hoặc điểm thi mới): sang trang mới
+            cur_key = key
+            pos = per_page
+        if pos >= per_page:
             pdf.add_page()
-        pos = i % per_page
+            pos = 0
         px = MARGIN + (pos % COLS) * CELL_W
         py = MARGIN + (pos // COLS) * CELL_H
-        _draw_slip(pdf, px, py, row, title, contest, url, i + 1, len(rows))
+        _draw_slip(pdf, px, py, row, title, contest, url, i + 1, total)
+        pos += 1
     return bytes(pdf.output())
