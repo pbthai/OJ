@@ -21,24 +21,48 @@ def cache_dir():
 
 
 @shared_task(bind=True)
-def build_contest_statement(self, contest_key, sty_name, sty_path=None, lang=None):
+def build_contest_statement(self, contest_key, sty_name, sty_path=None, lang=None,
+                            opts=None):
     """Trả về tên file PDF trong cache_dir(). Ném exception nếu hỏng — trang
-    task_status của DMOJ sẽ hiện thông báo lỗi."""
+    task_status của DMOJ sẽ hiện thông báo lỗi.
+
+    opts (dict, tùy chọn trình bày do view dựng): header_text, footer_left,
+    footer_right, show_time, show_memory, logo_left/right/cover, extra_assets
+    (list [tên, đường_dẫn] logo cần chép vào chỗ biên dịch), temp_files (list
+    đường dẫn file tạm cần xoá sau khi xong).
+    """
+    opts = opts or {}
     sty_upload = None
     if sty_path:
         with open(sty_path, 'rb') as f:
             sty_upload = (os.path.basename(sty_path), f.read())
+    extra = [(a[0], a[1]) for a in (opts.get('extra_assets') or [])]
 
     with Progress(self, 2, stage=_('Đang sinh LaTeX')) as p:
         out_dir = cache_dir()
         p.did(1)
         path, info = statement_pdf.generate(
             contest_key, sty_name=sty_name, sty_upload=sty_upload,
-            lang=lang, out_dir=out_dir)
+            lang=lang, out_dir=out_dir,
+            header_text=opts.get('header_text') or None,
+            footer_left=opts.get('footer_left'),
+            footer_right=opts.get('footer_right'),
+            show_time=opts.get('show_time', True),
+            show_memory=opts.get('show_memory', True),
+            logo_left=opts.get('logo_left') or None,
+            logo_right=opts.get('logo_right') or None,
+            logo_cover=opts.get('logo_cover') or None,
+            extra_assets=extra)
         p.did(1)
 
     if sty_path and os.path.exists(sty_path):
         os.remove(sty_path)
+    for pth in (opts.get('temp_files') or []):       # logo tải lên không lưu
+        try:
+            if os.path.exists(pth):
+                os.remove(pth)
+        except OSError:
+            pass
     return os.path.basename(path)
 
 

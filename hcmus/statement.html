@@ -36,6 +36,24 @@
   .note { color: var(--muted); font-size: 13.5px; margin-top: 14px; }
   .note code { background: rgba(127,127,127,.14); padding: 1px 5px; border-radius: 3px; }
   a { color: var(--accent); }
+  .opt { display: grid; grid-template-columns: 150px 1fr; gap: 8px 14px; align-items: start;
+         margin: 0 0 12px; }
+  .opt > label:first-child { color: var(--fg); padding-top: 6px; font-size: 14px; }
+  .opt textarea, .opt input[type=text], .opt select {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px;
+    background: transparent; color: inherit; font: inherit; }
+  .opt textarea { min-height: 48px; resize: vertical; }
+  .opt .hint { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .logo-up { margin-top: 6px; }
+  .checks label { margin-right: 20px; }
+  .assets { list-style: none; margin: 0; padding: 0; }
+  .assets li { display: flex; gap: 10px; align-items: center; padding: 6px 0;
+               border-bottom: 1px solid var(--line); font-size: 14px; }
+  .assets li:last-child { border-bottom: 0; }
+  .assets .an { flex: 1; }
+  .assets .k { color: var(--muted); font-size: 12px; border: 1px solid var(--line);
+               border-radius: 4px; padding: 0 5px; }
+  .del { background: #b23; padding: 4px 10px; font-size: 13px; }
 </style>
 
 <h1>Tải đề bài PDF</h1>
@@ -43,6 +61,7 @@
 
 <form method="post" enctype="multipart/form-data" id="form">
   <input type="hidden" name="csrfmiddlewaretoken" value="__CSRF_TOKEN__">
+  <input type="hidden" name="opts_v" value="1">
 
   <fieldset>
     <legend>Kỳ thi</legend>
@@ -51,13 +70,71 @@
   </fieldset>
 
   <fieldset>
-    <legend>Kiểu trình bày</legend>
+    <legend>Kiểu trình bày (.sty)</legend>
     <div id="styles"></div>
     <label class="sty">
       <input type="radio" name="sty_mode" value="upload"> Tải lên file .sty riêng
       <span class="d">Dùng khuôn của bạn. Giới hạn 512KB.</span>
     </label>
     <input type="file" name="sty_file" id="sty_file" accept=".sty" disabled>
+    <label id="sty_save_wrap" style="display:none; margin-top:6px">
+      <input type="checkbox" name="sty_save"> Lưu lại kiểu này để lần sau chọn nhanh
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Tùy chọn trình bày</legend>
+
+    <div class="opt">
+      <label for="header_text">Tiêu đề (header)</label>
+      <div>
+        <textarea id="header_text" name="header_text" placeholder="Để trống = dùng tên kỳ thi"></textarea>
+        <div class="hint">Hiện ở đầu trang và trang bìa. Xuống dòng được.</div>
+      </div>
+    </div>
+
+    <div class="opt">
+      <label>Logo header trái</label>
+      <div data-logo="logo_left"></div>
+    </div>
+    <div class="opt">
+      <label>Logo header phải</label>
+      <div data-logo="logo_right"></div>
+    </div>
+    <div class="opt">
+      <label>Logo trang bìa</label>
+      <div data-logo="logo_cover"></div>
+    </div>
+    <div class="hint" style="margin:-4px 0 12px; color:var(--muted); font-size:12.5px">
+      Logo header trái/phải chỉ đổi được với kiểu họ <code>icpcVong</code> (gồm
+      <code>icpcMienNam</code>); logo bìa áp cho mọi kiểu.
+    </div>
+
+    <div class="opt">
+      <label for="footer_left">Chân trang trái</label>
+      <div>
+        <input type="text" id="footer_left" name="footer_left" placeholder="Để trống = theo kiểu đã chọn (vd dòng bản quyền)">
+      </div>
+    </div>
+    <div class="opt">
+      <label for="footer_right">Chân trang phải</label>
+      <div>
+        <input type="text" id="footer_right" name="footer_right" placeholder="Để trống = theo kiểu đã chọn">
+      </div>
+    </div>
+
+    <div class="opt">
+      <label>Giới hạn</label>
+      <div class="checks">
+        <label><input type="checkbox" name="show_time" checked> Hiện Time limit</label>
+        <label><input type="checkbox" name="show_memory" checked> Hiện Memory limit</label>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset id="assets_box" style="display:none">
+    <legend>Asset đã lưu</legend>
+    <ul class="assets" id="assets"></ul>
   </fieldset>
 
   <button type="submit" id="go" disabled>Tạo PDF</button>
@@ -70,10 +147,12 @@
 
 <script>
 const DATA = __STATEMENT_DATA__;
+const CSRF = document.querySelector('input[name=csrfmiddlewaretoken]').value;
 const list = document.getElementById('list');
 const search = document.getElementById('search');
 const go = document.getElementById('go');
 const fileInput = document.getElementById('sty_file');
+const stySaveWrap = document.getElementById('sty_save_wrap');
 
 function render(filter) {
   const q = (filter || '').toLowerCase();
@@ -106,25 +185,97 @@ function render(filter) {
   }
 }
 
+// --- kiểu .sty: bundled + đã lưu ---
 const styles = document.getElementById('styles');
-for (const s of DATA.styles) {
+function addStyle(name, desc, saved) {
   const label = document.createElement('label');
   label.className = 'sty';
   const radio = document.createElement('input');
-  radio.type = 'radio'; radio.name = 'sty_mode'; radio.value = s.name;
-  if (s.name === DATA.default_sty) radio.checked = true;
+  radio.type = 'radio'; radio.name = 'sty_mode'; radio.value = name;
+  if (name === DATA.default_sty) radio.checked = true;
   const d = document.createElement('span');
-  d.className = 'd'; d.textContent = s.desc;
-  label.append(radio, document.createTextNode(' ' + s.name), d);
+  d.className = 'd'; d.textContent = desc || '';
+  label.append(radio, document.createTextNode(' ' + name + (saved ? ' (đã lưu)' : '')), d);
   styles.appendChild(label);
 }
+for (const s of DATA.styles) addStyle(s.name, s.desc, false);
+for (const n of (DATA.saved_styles || [])) addStyle(n, 'Kiểu bạn đã lưu lên server', true);
 
+// --- select logo ---
+function logoOptions() {
+  const opts = [['', '— mặc định của kiểu —']];
+  for (const n of (DATA.logos.bundled || [])) opts.push([n, n]);
+  for (const n of (DATA.logos.saved || [])) opts.push([n, n + ' (đã lưu)']);
+  opts.push(['upload', 'Tải lên ảnh mới...']);
+  return opts;
+}
+document.querySelectorAll('[data-logo]').forEach(box => {
+  const field = box.getAttribute('data-logo');
+  const sel = document.createElement('select');
+  sel.name = field;
+  for (const [v, t] of logoOptions()) {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = t; sel.appendChild(o);
+  }
+  const up = document.createElement('div');
+  up.className = 'logo-up'; up.style.display = 'none';
+  const f = document.createElement('input');
+  f.type = 'file'; f.name = field + '_file'; f.accept = '.png,.jpg,.jpeg,.pdf,.eps';
+  const save = document.createElement('label');
+  save.style.marginLeft = '10px';
+  const sv = document.createElement('input'); sv.type = 'checkbox'; sv.name = field + '_save';
+  save.append(sv, document.createTextNode(' lưu lại'));
+  up.append(f, save);
+  sel.addEventListener('change', () => { up.style.display = sel.value === 'upload' ? 'block' : 'none'; });
+  box.append(sel, up);
+});
+
+// --- bật/tắt ô upload .sty ---
 document.addEventListener('change', e => {
   if (e.target.name === 'sty_mode') {
-    fileInput.disabled = e.target.value !== 'upload';
-    if (fileInput.disabled) fileInput.value = '';
+    const up = e.target.value === 'upload';
+    fileInput.disabled = !up;
+    stySaveWrap.style.display = up ? 'block' : 'none';
+    if (!up) fileInput.value = '';
   }
 });
+
+// --- danh sách asset đã lưu (tải về / xoá) ---
+function assetUrl(tpl, kind, name) {
+  return tpl.replace('KIND', kind).replace('NAME', encodeURIComponent(name));
+}
+function buildAssets() {
+  const box = document.getElementById('assets_box');
+  const ul = document.getElementById('assets');
+  const items = [];
+  for (const n of (DATA.saved_styles || [])) items.push(['sty', n]);
+  for (const n of (DATA.logos.saved || [])) items.push(['logo', n]);
+  if (!items.length) return;
+  box.style.display = 'block';
+  for (const [kind, name] of items) {
+    const li = document.createElement('li');
+    const k = document.createElement('span'); k.className = 'k'; k.textContent = kind;
+    const an = document.createElement('span'); an.className = 'an'; an.textContent = name;
+    const dl = document.createElement('a');
+    dl.href = assetUrl(DATA.asset_dl_url, kind, name); dl.textContent = 'Tải về';
+    li.append(k, an, dl);
+    if (DATA.can_delete) {
+      const frm = document.createElement('form');
+      frm.method = 'post'; frm.action = assetUrl(DATA.asset_del_url, kind, name);
+      frm.style.margin = '0';
+      frm.addEventListener('submit', ev => {
+        if (!confirm('Xoá "' + name + '"? Không khôi phục được.')) ev.preventDefault();
+      });
+      const tok = document.createElement('input');
+      tok.type = 'hidden'; tok.name = 'csrfmiddlewaretoken'; tok.value = CSRF;
+      const b = document.createElement('button');
+      b.type = 'submit'; b.className = 'del'; b.textContent = 'Xoá';
+      frm.append(tok, b);
+      li.append(frm);
+    }
+    ul.appendChild(li);
+  }
+}
 
 // Form gửi lên field tên 'sty'; radio dùng tên khác để phân biệt chế độ upload.
 document.getElementById('form').addEventListener('submit', e => {
@@ -144,4 +295,5 @@ document.getElementById('form').addEventListener('submit', e => {
 
 search.addEventListener('input', () => render(search.value));
 render('');
+buildAssets();
 </script>

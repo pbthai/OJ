@@ -22,9 +22,10 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import (FileResponse, Http404, HttpResponse,
-                         HttpResponseBadRequest, HttpResponseRedirect, JsonResponse)
+                         HttpResponseBadRequest, HttpResponseForbidden,
+                         HttpResponseRedirect, JsonResponse)
 from django.middleware.csrf import get_token
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -382,10 +383,22 @@ def statement_index(request):
             'cached': os.path.exists(os.path.join(_pdf_cache(), f'{c.key}.pdf')),
         })
 
+    # Mặc định tick sẵn: ở máy thi (contest-mode) ưu tiên kiểu vòng miền Nam; máy
+    # học (đề lớp) giữ icpcHCMUS để khỏi dính logo ICPC + dòng bản quyền.
+    default_sty = statement_pdf.DEFAULT_STY
+    if getattr(request, 'official_contest_mode', False) \
+            and 'icpcMienNam.sty' in statement_pdf.BUNDLED_STY:
+        default_sty = 'icpcMienNam.sty'
     payload = {
         'contests': rows,
         'styles': [{'name': k, 'desc': v} for k, v in statement_pdf.BUNDLED_STY.items()],
-        'default_sty': statement_pdf.DEFAULT_STY,
+        'saved_styles': statement_pdf.saved_assets('sty'),
+        'logos': {'bundled': statement_pdf._anh_di_kem(),
+                  'saved': statement_pdf.saved_assets('logo')},
+        'default_sty': default_sty,
+        'can_delete': bool(request.user.is_superuser),
+        'asset_dl_url': reverse('hcmus_statement_asset_download', args=['KIND', 'NAME']),
+        'asset_del_url': reverse('hcmus_statement_asset_delete', args=['KIND', 'NAME']),
     }
     with open(os.path.join(BASE, 'statement.html'), encoding='utf-8') as f:
         html = f.read()
@@ -413,30 +426,118 @@ def _statement_build(request):
     if not _statement_contests(request.user).filter(key=contest_key).exists():
         return HttpResponseBadRequest('contest không tồn tại hoặc bạn không có quyền')
 
+    cache = _pdf_cache()
     sty_name = request.POST.get('sty') or statement_pdf.DEFAULT_STY
     sty_path = None
+    extra_assets = []     # [tên, đường_dẫn] logo cần chép vào chỗ biên dịch
+    temp_files = []       # file tạm cần xoá sau khi build
 
+    # --- style: bundled / đã lưu / tải lên ---
+    # Celery worker là tiến trình khác, không thấy file tạm của request, nên mọi .sty
+    # KHÔNG phải bundled đều ghi ra đĩa rồi truyền đường dẫn. basename() chặn ../.
     upload = request.FILES.get('sty_file')
+    sty_content = None
     if upload:
-        content = upload.read()
+        sty_content = upload.read()
         try:
-            statement_pdf.validate_sty(upload.name, content)
+            statement_pdf.validate_sty(upload.name, sty_content)
         except statement_pdf.StatementError as e:
             return HttpResponseBadRequest(str(e))
-        # Ghi ra đĩa vì celery worker là tiến trình khác, không thấy file tạm của request.
-        # basename() chặn ../ trong tên file do client đặt.
-        updir = os.path.join(_pdf_cache(), 'sty')
-        os.makedirs(updir, exist_ok=True)
-        sty_path = os.path.join(updir, os.path.basename(upload.name))
-        with open(sty_path, 'wb') as f:
-            f.write(content)
         sty_name = os.path.basename(upload.name)
+        if request.POST.get('sty_save'):
+            statement_pdf.save_asset('sty', sty_name, sty_content)
+    elif sty_name in statement_pdf.saved_assets('sty'):
+        p = statement_pdf.asset_path('sty', sty_name)
+        sty_content = open(p, 'rb').read() if p else None
+    elif sty_name not in statement_pdf.BUNDLED_STY:
+        return HttpResponseBadRequest(f'không có style "{sty_name}"')
+    if sty_content is not None:
+        # Chép ra BẢN TẠM rồi truyền: task sẽ xoá bản tạm sau khi build, nên kiểu đã
+        # lưu trong assets/sty/ không bị đụng tới.
+        updir = os.path.join(cache, 'sty')
+        os.makedirs(updir, exist_ok=True)
+        sty_path = os.path.join(updir, os.path.basename(sty_name))
+        with open(sty_path, 'wb') as f:
+            f.write(sty_content)
 
-    result = build_contest_statement.delay(contest_key, sty_name, sty_path)
+    # --- logo trái / phải / bìa ---
+    def _resolve_logo(field):
+        val = (request.POST.get(field) or '').strip()
+        fup = request.FILES.get(field + '_file')
+        if val == 'upload' and fup:
+            content = fup.read()
+            name = os.path.basename(fup.name)
+            if not name.lower().endswith(statement_pdf.ANH_DUOI):
+                raise statement_pdf.StatementError('logo phải là ảnh (png/jpg/pdf/eps)')
+            if len(content) > (8 << 20):
+                raise statement_pdf.StatementError('logo lớn hơn 8MB')
+            tmpd = os.path.join(cache, 'logo-tmp')
+            os.makedirs(tmpd, exist_ok=True)
+            tp = os.path.join(tmpd, name)
+            with open(tp, 'wb') as f:
+                f.write(content)
+            extra_assets.append([name, tp])
+            temp_files.append(tp)
+            if request.POST.get(field + '_save'):
+                statement_pdf.save_asset('logo', name, content)
+            return name
+        if not val or val == 'upload':
+            return None                      # dùng logo mặc định của style
+        if val in statement_pdf.saved_assets('logo'):
+            extra_assets.append([val, statement_pdf.asset_path('logo', val)])
+        return val                           # tex/ bundled thì engine tự chép
+
+    try:
+        logo_left = _resolve_logo('logo_left')
+        logo_right = _resolve_logo('logo_right')
+        logo_cover = _resolve_logo('logo_cover')
+    except statement_pdf.StatementError as e:
+        return HttpResponseBadRequest(str(e))
+
+    # Có cờ opts_v nghĩa là form mới gửi lên; khi đó mới đọc các tùy chọn, không thì
+    # giữ mặc định an toàn (hiện cả hai limit, không đụng chân trang).
+    has_opts = bool(request.POST.get('opts_v'))
+    fl = (request.POST.get('footer_left') or '').strip()
+    fr = (request.POST.get('footer_right') or '').strip()
+    opts = {
+        'header_text': (request.POST.get('header_text') or '').strip(),
+        'footer_left': fl or None,
+        'footer_right': fr or None,
+        'show_time': (not has_opts) or bool(request.POST.get('show_time')),
+        'show_memory': (not has_opts) or bool(request.POST.get('show_memory')),
+        'logo_left': logo_left,
+        'logo_right': logo_right,
+        'logo_cover': logo_cover,
+        'extra_assets': extra_assets,
+        'temp_files': temp_files,
+    }
+
+    result = build_contest_statement.delay(contest_key, sty_name, sty_path, opts=opts)
     return redirect_to_task_status(
         result,
         message=f'Đang biên dịch đề bài "{contest_key}"...',
         redirect=reverse('hcmus_statement_download', args=[contest_key]))
+
+
+@staff_only
+def statement_asset_download(request, kind, name):
+    """Tải về một sty/logo đã lưu, để sửa rồi tải lại."""
+    p = statement_pdf.asset_path(kind, name)
+    if not p:
+        raise Http404('không có asset này')
+    resp = FileResponse(open(p, 'rb'))
+    resp['Content-Disposition'] = f'attachment; filename="{os.path.basename(p)}"'
+    return resp
+
+
+@staff_only
+@require_POST
+def statement_asset_delete(request, kind, name):
+    """Xoá một sty/logo đã lưu. Chỉ superuser (super-super) được xoá."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('chỉ superuser được xoá asset đã lưu')
+    statement_pdf.delete_asset(kind, name)
+    return redirect('hcmus_statement_index')
 
 
 @staff_only

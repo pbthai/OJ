@@ -72,6 +72,63 @@ def _anh_di_kem():
     except OSError:
         return []
 
+
+# --- Asset người dùng lưu lại (sty + logo) ---------------------------------
+# Để trong cache_dir()/assets/<kind>/ chứ KHÔNG để trong tex/: tex/ bị
+# deploy-app rsync --delete nên file lưu ở đó sẽ bay mỗi lần deploy. Thư mục cache
+# nằm ngoài cây code nên sống qua deploy. Liệt kê bằng quét thư mục, không cần model.
+ASSET_KINDS = ('sty', 'logo')
+
+
+def _cache_root():
+    from django.conf import settings
+    return getattr(settings, 'HCMUS_PDF_CACHE',
+                   os.path.join(os.path.expanduser('~'), 'statement-pdf'))
+
+
+def assets_dir(kind=''):
+    base = os.path.join(_cache_root(), 'assets')
+    return os.path.join(base, kind) if kind else base
+
+
+def saved_assets(kind):
+    """Tên các file đã lưu trong assets/<kind>/ (sty hoặc ảnh logo)."""
+    try:
+        names = os.listdir(assets_dir(kind))
+    except OSError:
+        return []
+    if kind == 'sty':
+        return sorted(f for f in names if f.endswith('.sty'))
+    return sorted(f for f in names if f.lower().endswith(ANH_DUOI))
+
+
+def save_asset(kind, name, content):
+    """Lưu một asset (ghi đè nếu trùng tên). Trả về tên file đã lưu."""
+    if kind not in ASSET_KINDS:
+        raise StatementError('loại asset lạ')
+    d = assets_dir(kind)
+    os.makedirs(d, exist_ok=True)
+    name = os.path.basename(name)
+    with open(os.path.join(d, name), 'wb') as f:
+        f.write(content)
+    return name
+
+
+def asset_path(kind, name):
+    """Đường dẫn file asset nếu tồn tại, None nếu không. Chặn leo thư mục."""
+    if kind not in ASSET_KINDS:
+        return None
+    p = os.path.join(assets_dir(kind), os.path.basename(name))
+    return p if os.path.isfile(p) else None
+
+
+def delete_asset(kind, name):
+    p = asset_path(kind, name)
+    if p:
+        os.remove(p)
+        return True
+    return False
+
 # Giới hạn tài nguyên cho MỘT lượt pdflatex. Bộ đề thật 12 bài build hết 3,6s
 # (đo trên server), nên 30s đã là dư gấp chục lần cho bộ đề lớn hơn nhiều.
 CPU_SECONDS = 30           # ulimit -t: chặn bom vòng lặp \def\x{\x}\x
