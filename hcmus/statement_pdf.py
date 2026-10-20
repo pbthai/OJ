@@ -215,7 +215,9 @@ def preprocess_markdown(md):
 
     # 2. span monospace -> inline code của markdown
     def _code(m):
-        inner = m.group(1).replace('\n', ' ')
+        # Importer Polygon thoát cả \_ và \* (codeforces_polygon.py). Trong code span
+        # markdown, dấu \ là ký tự thật nên tot\_length sẽ in kèm gạch chéo. Gỡ thoát.
+        inner = m.group(1).replace('\n', ' ').replace(r'\_', '_').replace(r'\*', '*')
         fence = '`'
         while fence in inner:
             fence += '`'
@@ -541,6 +543,10 @@ def _ordinal(day):
 
 MASTER = r"""\documentclass[12pt,a4paper,oneside]{article}
 
+%% Logo do bộ sinh đặt (nếu người dùng chọn), khai TRƯỚC khi nạp style: style họ
+%% icpcVong dùng \providecommand nên bản khai trước ở đây được giữ. Trống thì style
+%% tự dùng logo mặc định của nó.
+%(pre_sty)s
 \usepackage{%(sty)s}
 
 \usepackage[utf8]{vietnam}
@@ -581,6 +587,9 @@ MASTER = r"""\documentclass[12pt,a4paper,oneside]{article}
 %% Chân trang giữ tên một dòng: ngắt ở đây thì số trang lạc lên dòng trên.
 \fancyfoot[L]{\textit{%(contest_motdong)s} | Problem \Alph{problem}: \problemname}
 
+%% Tùy chọn của bộ sinh: ẩn Time/Memory limit, và ghi đè chân trang. Đặt sau khi nạp
+%% style và dùng \AtBeginDocument cho chân trang để thắng cả style tự đặt chân trang.
+%(post_sty)s
 \begin{document}
 \thispagestyle{empty}
 
@@ -612,7 +621,9 @@ MASTER = r"""\documentclass[12pt,a4paper,oneside]{article}
 """
 
 
-def build_tex(data, workdir, sty_name=DEFAULT_STY):
+def build_tex(data, workdir, sty_name=DEFAULT_STY, header_text=None,
+              footer_left=None, footer_right=None, show_time=True, show_memory=True,
+              logo_left=None, logo_right=None, logo_cover=None):
     """Ghi toàn bộ .tex + file mẫu vào workdir, trả về đường dẫn file master."""
     inputs = []
     for item in data['problems']:
@@ -622,11 +633,39 @@ def build_tex(data, workdir, sty_name=DEFAULT_STY):
             f.write(body)
         inputs.append('\\input{%s}' % fname[:-4])
 
+    # Tên hiện ở đầu trang + bìa: thay bằng header_text nếu có (giữ xuống dòng).
+    ten_hienthi = header_text if header_text else data['name']
+
+    # Logo đặt TRƯỚC khi nạp style (chỉ khai cái được chọn).
+    pre = []
+    if logo_left:
+        pre.append(r'\newcommand{\LogoTrai}{%s}' % os.path.basename(logo_left))
+    if logo_right:
+        pre.append(r'\newcommand{\LogoPhai}{%s}' % os.path.basename(logo_right))
+    if logo_cover:
+        pre.append(r'\newcommand{\LogoBia}{%s}' % os.path.basename(logo_cover))
+
+    # Ẩn limit + ghi đè chân trang, đặt SAU khi nạp style.
+    post = []
+    if not show_time:
+        post.append(r'\def\NoTimeLimit{}')
+    if not show_memory:
+        post.append(r'\def\NoMemoryLimit{}')
+    foot = []
+    if footer_left is not None:
+        foot.append(r'\fancyfoot[L]{\footnotesize %s}' % tex_escape(footer_left))
+    if footer_right is not None:
+        foot.append(r'\fancyfoot[R]{\footnotesize %s}' % tex_escape(footer_right))
+    if foot:
+        post.append(r'\AtBeginDocument{%s}' % ''.join(foot))
+
     d = data['date']
     master = MASTER % {
         'sty': sty_name[:-4] if sty_name.endswith('.sty') else sty_name,
-        'contest': tex_escape_ten_ky_thi(data['name']),
-        'contest_motdong': ten_ky_thi_mot_dong(data['name']),
+        'pre_sty': '\n'.join(pre),
+        'post_sty': '\n'.join(post),
+        'contest': tex_escape_ten_ky_thi(ten_hienthi),
+        'contest_motdong': ten_ky_thi_mot_dong(ten_hienthi),
         'month': d.strftime('%B'), 'day': d.day, 'ord': _ordinal(d.day),
         'year': d.year,
         'inputs': '\n'.join(inputs),
@@ -761,11 +800,22 @@ def validate_sty(name, content):
 
 
 def generate(contest_key, sty_name=DEFAULT_STY, sty_upload=None, lang=None,
-             out_dir=None):
+             out_dir=None, header_text=None, footer_left=None, footer_right=None,
+             show_time=True, show_memory=True,
+             logo_left=None, logo_right=None, logo_cover=None, extra_assets=None):
     """Sinh PDF, trả về (đường dẫn PDF, dict thông tin).
 
     sty_upload: (tên_file, bytes) nếu admin tải .sty riêng lên.
     out_dir: nơi chép PDF ra; None thì trả về file trong thư mục tạm còn sống.
+
+    Các tùy chọn trình bày (None/mặc định = giữ nguyên như style tự lo):
+      header_text: chữ trên đầu + bìa, thay cho tên kỳ thi (nhận xuống dòng).
+      footer_left / footer_right: chân trang trái/phải (chữ thường, sẽ được thoát).
+      show_time / show_memory: False thì ẩn dòng Time/Memory limit.
+      logo_left / logo_right / logo_cover: tên file ảnh (logo header trái/phải chỉ
+        có tác dụng với style họ icpcVong; logo bìa áp cho mọi style).
+      extra_assets: list (tên_file, đường_dẫn_nguồn) để chép thêm ảnh/logo vào chỗ
+        biên dịch (dùng cho logo người dùng tải lên / đã lưu ngoài thư mục tex/).
     """
     from judge.models import Contest
 
@@ -782,14 +832,18 @@ def generate(contest_key, sty_name=DEFAULT_STY, sty_upload=None, lang=None,
     try:
         for anh in _anh_di_kem():
             shutil.copy(os.path.join(TEX_ASSETS, anh), workdir)
+        for fname, src in (extra_assets or []):       # logo tải lên / đã lưu ngoài tex/
+            shutil.copy(src, os.path.join(workdir, os.path.basename(fname)))
 
         # Chép TẤT CẢ .sty đi kèm chứ không chỉ cái được chọn: icpcVong.sty
         # \RequirePackage{icpcHCMUS} để khỏi chép lại 600 dòng thân, mà pdflatex chạy
         # trong thư mục tạm nên không thấy file nào mình không chép sang. Thiếu bước
         # này thì chọn icpcVong là biên dịch chết với "File icpcHCMUS.sty not found".
         for ten in BUNDLED_STY:
-            if ten == sty_name:
-                continue        # cái được chọn xử lý riêng ở dưới, có thể là bản tải lên
+            if ten == sty_name and not sty_upload:
+                continue        # cái được chọn (bundled) xử lý riêng ở dưới. Khi có bản
+                                # tải lên thì sty_name vẫn là mặc định nên KHÔNG bỏ cái
+                                # nào, để .sty tải lên \RequirePackage được kiểu nền.
             with open(os.path.join(TEX_ASSETS, ten), encoding='utf-8') as f:
                 phu, _ = patch_sty_compat(f.read())
             with open(os.path.join(workdir, ten), 'w', encoding='utf-8') as f:
@@ -813,7 +867,10 @@ def generate(contest_key, sty_name=DEFAULT_STY, sty_upload=None, lang=None,
             with open(os.path.join(workdir, sty_name), 'w', encoding='utf-8') as f:
                 f.write(text)
 
-        build_tex(data, workdir, sty_name=sty_name)
+        build_tex(data, workdir, sty_name=sty_name, header_text=header_text,
+                  footer_left=footer_left, footer_right=footer_right,
+                  show_time=show_time, show_memory=show_memory,
+                  logo_left=logo_left, logo_right=logo_right, logo_cover=logo_cover)
         pdf = compile_pdf(workdir)
 
         info = {
