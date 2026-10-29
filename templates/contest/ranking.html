@@ -222,11 +222,9 @@ $('#show-personal-info-checkbox').click(function () {
                 let org_list = []
 
                 $('#ranking-table > tbody > *').each(function () {
-                    let org_anchor = $(this).find("div > div > .personal-info > .organization > a")[0];
-
-                    if (org_anchor) {
-                        org_list.push(org_anchor.text);
-                    }
+                    $(this).find("div > div > .personal-info > .organization > a").each(function () {
+                        org_list.push($(this).text().trim());
+                    });
                 });
 
                 org_list.sort();
@@ -270,7 +268,11 @@ $('#show-personal-info-checkbox').click(function () {
             window.applyRankingFilter = function () {
                 let counter = 0;
                 let previous_abs_rank = -1;
-                let selected_orgs = localStorage.getItem(`filter-selected-orgs-${contest_key}`);
+                // FIT-HCMUS: đọc ra MẢNG rồi so khớp từng tổ chức. Trước đây để nguyên
+                // chuỗi nối dấu phẩy và dùng String.includes nên khớp theo chuỗi con,
+                // lọc 'lớp-nhóm' lại lọt cả 'lớp' vì tên lớp là tiền tố của tên nhóm.
+                let selected_orgs = (localStorage.getItem(`filter-selected-orgs-${contest_key}`) || '')
+                    .split(',').filter(Boolean);
 
                 if (!selected_orgs.length) {
                     window.clearRankingFilter();
@@ -281,10 +283,20 @@ $('#show-personal-info-checkbox').click(function () {
                 $('#ranking-table > tbody > tr[id]').each(function () {
                     let row = $(this);
 
-                    let org_anchor = row.find("div > div > .personal-info > .organization > a")[0];
-                    let org = org_anchor ? org_anchor.text : 'Other';
+                    let row_orgs = row.find("div > div > .personal-info > .organization > a")
+                        .map(function () { return $(this).text().trim(); }).get();
+                    if (!row_orgs.length) row_orgs = ['Other'];
 
-                    if (!selected_orgs.includes(org.trim())) {
+                    // giữ dòng nếu BẤT KỲ tổ chức nào của nó khớp một lựa chọn: trùng khít,
+                    // hoặc là tổ chức con theo tiền tố (tên-cha + '-'), để tên lồng nhau mô
+                    // tả được quan hệ lớp/nhóm. Chọn 'oop-25ctt5' cuộn cả 'oop-25ctt5-n1';
+                    // chọn 'oop-25ctt5-n1' thì không kéo ngược 'oop-25ctt5' vào. Dấu '-' làm
+                    // biên giới nên 'oop-25ctt5' không đụng 'oop-25ctt50'.
+                    if (!row_orgs.some(function (o) {
+                        return selected_orgs.some(function (s) {
+                            return o === s || o.indexOf(s + '-') === 0;
+                        });
+                    })) {
                         row.hide();
                         return;
                     }

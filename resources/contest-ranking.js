@@ -460,10 +460,19 @@
         html += '<div style="float:right">';
         html += buildAdminOps(p, contest);
         html += '<div class="personal-info" style="text-align: right;">';
-        if (u.organization) {
-            html += '<span class="organization">' +
-                '<a href="' + escapeHtml(u.organization.url) + '">' +
-                escapeHtml(u.organization.short_name) + '</a></span>';
+        // FIT-HCMUS: in MỌI tổ chức của người này (lớp, khoá, mã học phần) trong cùng
+        // một <span class="organization">, để bộ lọc ở ranking.html bắt được tất cả.
+        // Vẫn đỡ được dữ liệu cũ chỉ có u.organization.
+        var orgs = (u.organizations && u.organizations.length) ? u.organizations
+                 : (u.organization ? [u.organization] : []);
+        if (orgs.length) {
+            html += '<span class="organization">';
+            for (var oi = 0; oi < orgs.length; oi++) {
+                if (oi) html += ' | ';
+                html += '<a href="' + escapeHtml(orgs[oi].url) + '">' +
+                    escapeHtml(orgs[oi].short_name) + '</a>';
+            }
+            html += '</span>';
         }
         html += '</div></div>';
         html += '</div></td>';

@@ -820,7 +820,7 @@ def base_contest_frozen_ranking_queryset(contest):
         .order_by('is_disqualified', '-frozen_score', 'frozen_cumtime', 'frozen_tiebreaker', '-submission_count')
 
 
-def _serialize_user(row, user_url_tpl, org_url_tpl):
+def _serialize_user(row, user_url_tpl, org_url_tpl, org_map=None):
     """Serialize the user/profile portion of a participation row into a JSON-safe dict."""
     username = row['user__user__username']
     display_name = row['user__username_display_override'] or username
@@ -839,6 +839,13 @@ def _serialize_user(row, user_url_tpl, org_url_tpl):
             'short_name': org_short_name,
             'url': org_url_tpl.replace('__SLUG__', org_slug),
         } if org_short_name else None,
+        # FIT-HCMUS: danh sách ĐẦY ĐỦ tổ chức của người này, để bộ lọc ở bảng xếp hạng
+        # lọc được theo lớp, theo khoá và theo mã học phần cùng lúc. Trường 'organization'
+        # phía trên giữ nguyên cho tương thích ngược.
+        'organizations': [
+            {'short_name': sn, 'url': org_url_tpl.replace('__SLUG__', sg)}
+            for sn, sg in (org_map or {}).get(row['user_id'], ())
+        ],
         'badge': {
             'mini': badge_mini,
             'name': badge_name,
@@ -888,8 +895,19 @@ def make_contest_ranking_json(contest, problems, queryset, frozen=False):
         '_org_short_name', '_org_slug', '_badge_mini', '_badge_name',
     )
 
+    rows = list(queryset)
+
+    # FIT-HCMUS: một truy vấn gộp lấy MỌI tổ chức công khai của những người trong bảng.
+    # Vẫn chỉ lấy is_unlisted=False vì JSON này dùng chung một cache cho mọi người xem.
+    _org_map = {}
+    if rows:
+        for _pid, _sn, _sg in Organization.objects.filter(
+                member__in={r['user_id'] for r in rows}, is_unlisted=False,
+        ).order_by('name').values_list('member', 'short_name', 'slug'):
+            _org_map.setdefault(_pid, []).append((_sn, _sg))
+
     participations_data = []
-    for row in queryset:
+    for row in rows:
         participations_data.append({
             'id': row['id'],
             'score': float(row['frozen_score'] if frozen else row['score']),
@@ -898,7 +916,7 @@ def make_contest_ranking_json(contest, problems, queryset, frozen=False):
             'is_disqualified': row['is_disqualified'],
             'virtual': row['virtual'],
             'rating': row['rating__rating'],
-            'user': _serialize_user(row, _user_url_tpl, _org_url_tpl),
+            'user': _serialize_user(row, _user_url_tpl, _org_url_tpl, _org_map),
             'format_data': _serialize_format_data(contest, problems, row['format_data'], frozen),
         })
     return participations_data
