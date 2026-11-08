@@ -13,6 +13,18 @@
         </div>
     </div>
 
+    {% if request.user.is_superuser %}
+        <form method="post" action="{{ url('hcmus_war_clear') }}"
+              onsubmit="return confirm('Xoá SẠCH phòng dã chiến, chỉ giữ lại các tin đang GHIM? Không hoàn tác được.');"
+              style="margin-bottom: 10px;">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ duong_ve }}">
+            <button type="submit" style="background:#b3261e;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">
+                {{ _('Xoá sạch phòng (giữ tin ghim)') }}
+            </button>
+            <span class="war-phu" style="font-size:.82em;margin-left:8px;">{{ _('Chỉ superuser. Giữ lại tin đang ghim (nổi bật).') }}</span>
+        </form>
+    {% endif %}
     <form method="get" style="margin-bottom: 10px; display: flex; gap: 10px; align-items: flex-end;">
         <div>
             <label style="display: block; font-size: .85em; font-weight: 600;">{{ _('Kỳ thi') }}</label>

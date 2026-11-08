@@ -1621,6 +1621,37 @@ def war_action(request, pk, hanh_dong):
     return quay_ve
 
 
+@require_POST
+def war_clear(request):
+    """Superuser xoá sạch phòng dã chiến, CHỪA LẠI các tin đang ghim (noi_bat=True).
+
+    Tin ghim là thứ cố ý giữ cho cả ca thấy (lời chào, hướng dẫn chung), nên nó là
+    ranh giới tự nhiên của "xoá hết": muốn tin nào sống qua các lần dọn thì ghim nó
+    lại trước. Chỉ superuser, vì đây là xoá vĩnh viễn cả một dòng thời gian mà trong
+    giờ thi có thể phải truy lại.
+    """
+    from django.db import transaction
+    from django.utils.http import url_has_allowed_host_and_scheme
+    from hcmus.models import WarMessage
+
+    # is_active cộng is_superuser: superuser đã bị khoá (is_active=False) mà token API
+    # còn hiệu lực vẫn tới được đây vì token bỏ qua CSRF và không lọc is_active; has_perm
+    # của các view lân cận vốn chặn tài khoản khoá, ở đây không qua has_perm nên tự kiểm.
+    if not (request.user.is_active and request.user.is_superuser):
+        raise PermissionDenied()
+    # Xét noi_bat NGAY lúc xoá (không chụp danh sách id trước), để tin vừa được ghim giữa
+    # chừng không bị xoá nhầm. Gỡ cha của MỌI tin ghim trước: tin ghim thành top-level nên
+    # không còn đường CASCADE từ tin bị xoá tới nó (parent on_delete=CASCADE). Một giao dịch.
+    with transaction.atomic():
+        WarMessage.objects.filter(noi_bat=True, parent__isnull=False).update(parent=None)
+        WarMessage.objects.filter(noi_bat=False).delete()
+    ve = request.POST.get('next') or ''
+    if not url_has_allowed_host_and_scheme(ve, allowed_hosts={request.get_host()},
+                                           require_https=request.is_secure()):
+        ve = reverse('hcmus_war_room')
+    return HttpResponseRedirect(ve)
+
+
 @user_passes_test(_co_quyen_giam_thi)
 def print_queue(request):
     """Hàng đợi in cho giám thị: lọc theo phòng, tải PDF, đánh dấu đã in."""
@@ -1761,6 +1792,26 @@ def print_reject(request, pk):
         pr.save(update_fields=['status', 'printed_by', 'printed_at', 'error'])
         _tat_tin_bot_cua_ban_in(pr, request.user.profile)
     return HttpResponseRedirect(request.POST.get('next') or reverse('hcmus_print_queue'))
+
+
+@require_POST
+def print_queue_clear(request):
+    """Superuser xoá sạch hàng đợi in (cả phần đã in, mọi điểm thi).
+
+    PrintRequest vừa là hàng đợi vừa là nhật ký, nên đây là xoá luôn log đã in. Dùng
+    để dọn giữa hai kỳ thi. Chỉ superuser; giám thị thường chỉ thao tác từng mục.
+    """
+    from django.utils.http import url_has_allowed_host_and_scheme
+    from hcmus.models import PrintRequest
+
+    if not (request.user.is_active and request.user.is_superuser):
+        raise PermissionDenied()
+    PrintRequest.objects.all().delete()
+    ve = request.POST.get('next') or ''
+    if not url_has_allowed_host_and_scheme(ve, allowed_hosts={request.get_host()},
+                                           require_https=request.is_secure()):
+        ve = reverse('hcmus_print_queue')
+    return HttpResponseRedirect(ve)
 
 
 # ---------------------------------------------------------------- tìm teammate

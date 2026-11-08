@@ -46,6 +46,18 @@
         </div>
     </div>
 
+    {% if request.user.is_superuser %}
+        <form method="post" action="{{ url('hcmus_print_queue_clear') }}"
+              onsubmit="return confirm('Xoá SẠCH toàn bộ hàng đợi in (cả các mục đã in, mọi điểm thi)? Không hoàn tác được.');"
+              style="margin-bottom: 12px;">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path() }}">
+            <button type="submit" style="background:#b3261e;color:#fff;border:none;padding:7px 13px;border-radius:6px;cursor:pointer;">
+                {{ _('Xoá sạch hàng đợi in') }}
+            </button>
+            <span style="font-size:.85em;opacity:.7;margin-left:8px;">{{ _('Chỉ superuser. Xoá cả nhật ký đã in.') }}</span>
+        </form>
+    {% endif %}
     {% if not xem_het %}
         <div style="margin-bottom: 12px; padding: 7px 11px; border-radius: 6px; background: #eef3fb; border: 1px solid #cdd9ee; font-size: .9em;">
             {% if diem_thi %}
