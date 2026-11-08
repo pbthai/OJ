@@ -1169,22 +1169,26 @@ def print_submission(request, submission):
             return result(False, _('Chỉ in được bài bạn đã nộp trong kỳ thi đang diễn ra.'))
         cp = None
 
+    # Nhãn luôn tự sinh theo tên đội (không lấy tên bài), thí sinh không đặt được.
     ok, msg = _xep_hang_in(profile, cp, sub.source.source, sub.language.name,
-                           sub.language.pygments, sub.problem.name, submission=sub)
+                           sub.language.pygments,
+                           _nhan_ban_in(profile, cp.contest_id if cp else None),
+                           submission=sub)
     return result(ok, msg)
 
 
 class PrintCodeForm(forms.Form):
-    """Dán mã nguồn để in, dùng cho phần mã không nằm trong bài nộp nào."""
-    problem = forms.CharField(label=_('Nhãn bản in'), max_length=100, required=False,
-                              help_text=_('Để giám thị và bạn nhận ra bản in giữa một '
-                                          'chồng giấy. Để nguyên cũng được.'))
+    """Dán mã nguồn để in, dùng cho phần mã không nằm trong bài nộp nào.
+
+    KHÔNG có ô nhãn: nhãn bản in luôn tự sinh theo tên đội ở tầng view, thí sinh không
+    sửa được (yêu cầu vận hành, chống nhầm và giả nhãn).
+    """
     language = forms.ChoiceField(label=_('Ngôn ngữ'), required=False,
                                  help_text=_('Chỉ để tô màu cho dễ đọc, không ảnh hưởng '
                                              'nội dung in.'))
     code = forms.CharField(label=_('Mã nguồn'), widget=forms.Textarea(attrs={'rows': 18}))
 
-    def __init__(self, *args, ten_ngon_ngu=(), nhan_mac_dinh='', **kwargs):
+    def __init__(self, *args, ten_ngon_ngu=(), **kwargs):
         super().__init__(*args, **kwargs)
         # Gõ tay tên ngôn ngữ thì rất dễ sai một ký tự rồi mất tô màu mà không biết
         # vì sao, nên cho chọn trong danh sách lấy thẳng từ bảng Language.
@@ -1192,8 +1196,6 @@ class PrintCodeForm(forms.Form):
                                            + [(t, t) for t in ten_ngon_ngu])
         mac_dinh = next((t for t in ten_ngon_ngu if t == 'C++20'), '')
         self.fields['language'].initial = mac_dinh
-        if nhan_mac_dinh:
-            self.fields['problem'].initial = nhan_mac_dinh
 
     def clean_code(self):
         code = self.cleaned_data['code']
@@ -1243,16 +1245,16 @@ def print_page(request):
     nhan = _nhan_ban_in(profile, cp.contest_id if cp else None)
 
     if request.method == 'POST':
-        form = PrintCodeForm(request.POST, ten_ngon_ngu=ten_ngon_ngu, nhan_mac_dinh=nhan)
+        form = PrintCodeForm(request.POST, ten_ngon_ngu=ten_ngon_ngu)
         if form.is_valid():
             ten = form.cleaned_data['language'].strip()
+            # Nhãn luôn tự sinh theo tên đội, thí sinh không đặt được (yêu cầu vận hành).
             ok, msg = _xep_hang_in(profile, cp, form.cleaned_data['code'], ten,
-                                   dict(ngon_ngu).get(ten, ''),
-                                   form.cleaned_data['problem'].strip() or nhan)
+                                   dict(ngon_ngu).get(ten, ''), nhan)
             return render(request, 'hcmus/print-result.html',
                           {'title': _('In bài'), 'ok': ok, 'message': msg, 'submission': None})
     else:
-        form = PrintCodeForm(ten_ngon_ngu=ten_ngon_ngu, nhan_mac_dinh=nhan)
+        form = PrintCodeForm(ten_ngon_ngu=ten_ngon_ngu)
     ctx['form'] = form
 
     if cp is None:

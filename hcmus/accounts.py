@@ -644,7 +644,11 @@ def run_batch(text, mode='batch', org_slug='', display_name=False, email_domain=
                             target.first_name = name[:150]
                             fields.append('first_name')
                         target.save(update_fields=sorted(set(fields)))
-                        if name and display_name:
+                        # Đồng bộ nhãn hiển thị theo first_name khi: người chạy bật cờ
+                        # display_name, HOẶC tài khoản vốn đã có override (đặt từ lần tạo/nạp
+                        # trước). Thiếu bước này thì override cũ che first_name mới trong
+                        # display_name, lộ tên đội CŨ trên nhãn in lẫn bảng xếp hạng.
+                        if name and (display_name or profile.username_display_override):
                             profile.username_display_override = name[:100]
                             profile.save(update_fields=['username_display_override'])
                         buoc = mode_row + (f': {old_name} -> {username}' if renamed else '')
