@@ -843,6 +843,14 @@ class ProblemSubmit(LoginRequiredMixin, ProblemMixin, TitleMixin, ProblemSubmitM
         else:
             self.old_submission = None
 
+        # FIT-HCMUS: khi khoá xem source bật (kỳ thi/in), KHÔNG nạp lại mã nguồn bài cũ
+        # vào ô soạn — resubmit prefill cũng là một đường thí sinh xem lại code cũ của
+        # mình. Vẫn cho nộp bài mới bình thường. Staff/superuser không bị ảnh hưởng.
+        if self.old_submission is not None:
+            from judge.views.submission import hcmus_khoa_xem_source
+            if hcmus_khoa_xem_source(request):
+                self.old_submission = None
+
         return super().dispatch(request, *args, **kwargs)
 
 

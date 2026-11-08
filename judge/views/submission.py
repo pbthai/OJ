@@ -53,6 +53,19 @@ class SubmissionSourcePermissionDenied(PermissionDenied):
     pass
 
 
+def hcmus_khoa_xem_source(request):
+    """FIT-HCMUS: trong cửa sổ thi/in, chặn thí sinh xem lại mã nguồn bài nộp CŨ của
+    chính mình (can_see_detail vốn cho tác giả xem vô điều kiện, xem models/submission.py).
+    Công tắc là khoá MiscConfig 'hcmus_khoa_src' (superuser bật/tắt ở /admin/judge/miscconfig/:
+    đặt giá trị '1' là khoá, xoá khoá hoặc để rỗng là mở). Staff, superuser và người có
+    'judge.view_all_submission' không bị chặn, để giám thị và người chấm vẫn làm việc được."""
+    if not request.misc_config['hcmus_khoa_src']:
+        return False
+    u = request.user
+    return not (u.is_authenticated and (u.is_staff or u.is_superuser
+                                        or u.has_perm('judge.view_all_submission')))
+
+
 class SubmissionMixin(object):
     model = Submission
     context_object_name = 'submission'
@@ -116,6 +129,8 @@ class SubmissionSource(SubmissionDetailBase):
 
     def get_object(self, queryset=None):
         submission = super().get_object(queryset)
+        if hcmus_khoa_xem_source(self.request):
+            raise SubmissionSourcePermissionDenied()
         if submission.language.file_only and not self.request.user.is_superuser:
             raise SubmissionSourcePermissionDenied()
         return submission
@@ -146,6 +161,8 @@ def SubmissionSourceDiff(request):
     first_sub = get_object_or_404(Submission, id=first_id, language__file_only=False)
     second_sub = get_object_or_404(Submission, id=second_id, language__file_only=False)
 
+    if hcmus_khoa_xem_source(request):
+        raise PermissionDenied()
     if not first_sub.can_see_detail(request.user) or not second_sub.can_see_detail(request.user):
         raise PermissionDenied()
 
@@ -300,6 +317,8 @@ class SubmissionSourceDownload(SubmissionDetailBase):
     def get(self, request, *args, **kwargs):
         try:
             submission = self.get_object()
+            if hcmus_khoa_xem_source(request):
+                return HttpResponseNotFound()
             if not submission.language.file_only:
                 return HttpResponseNotFound()
 
