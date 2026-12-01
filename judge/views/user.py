@@ -736,3 +736,25 @@ class CustomPasswordResetView(PasswordResetView):
         }
 
         return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        # FIT-HCMUS (thầy chốt 26-11-2026): khác mặc định Django. Mặc định LUÔN chuyển
+        # sang trang "đã gửi" kể cả khi email không khớp tài khoản nào, để chống dò email.
+        # Đổi lại: báo rõ khi email không khớp, và chỉ sang trang "đã gửi" khi lệnh gửi
+        # không ném lỗi. Đánh đổi là lộ được email nào có tài khoản; chấp nhận vì email
+        # sinh viên theo mẫu công khai, và post() đã chặn dò hàng loạt bằng giới hạn số
+        # lần theo IP.
+        email = form.cleaned_data['email']
+        if not list(form.get_users(email)):
+            form.add_error('email', _('Không có tài khoản đang hoạt động nào dùng email này. '
+                                      'Kiểm tra lại địa chỉ email của bạn.'))
+            return self.form_invalid(form)
+        try:
+            return super().form_valid(form)
+        except Exception:
+            import logging
+            logging.getLogger('judge.views.user').exception(
+                'Gửi thư khôi phục mật khẩu thất bại cho %s', email)
+            form.add_error(None, _('Hệ thống chưa gửi được thư hướng dẫn do lỗi gửi thư. '
+                                   'Vui lòng thử lại sau, hoặc báo giám thị.'))
+            return self.form_invalid(form)
