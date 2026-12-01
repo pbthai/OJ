@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{# Một trận (hcmus/doikhang/views.py:match). Đang chờ thì hỏi trang-thai.json mỗi 1,5 giây
+   rồi tải lại khi xong. Xong thì gắn giao diện xem trận (viewer.html, do phần khác làm)
+   đúng mục 9 hợp đồng: DKViewer.mount(phần tử, {url, mySide}).
+   stderr và nhật ký dịch của bên nào chỉ hiện cho tác giả bên đó và giảng viên; lỗi hệ
+   thống chỉ hiện cho giảng viên. #}
+{% block media %}
+    {% include "hcmus/doikhang/styles.html" %}
+{% endblock %}
+
+{% block body %}
+<div class="dk">
+    {% if messages %}
+        <ul class="dk-messages">
+            {% for m in messages %}
+                <li class="dk-alert {% if m.level_tag == 'error' %}dk-alert-error{% elif m.level_tag == 'success' %}dk-alert-success{% endif %}">{{ m }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <p><a href="{{ url('hcmus_dk_dau_truong', arena_record.slug) }}#tran-cua-em">&larr; {{ arena_record.name }}</a></p>
+
+    <section class="dk-section">
+        <div class="dk-heading">
+            <h3>Trận #{{ t.id }}, bản đồ {{ map_name }}</h3>
+            <span class="dk-hint">tạo {{ relative_time(t.created_at) }}{% if t.creator %} bởi {{ t.creator.display_name }}{% endif %}</span>
+        </div>
+        <div class="dk-teams">
+            <div class="dk-team-side dk-team-side-a{% if t.winner == 0 %} dk-winner{% endif %}">
+                <div class="dk-side-label">Bên A{% if my_side == 0 %}, của em{% endif %}</div>
+                <div class="dk-side-name">{{ t.side_a.display_name }}</div>
+                {% if t.status == 'xong' %}<div class="dk-score">{{ t.gold_a }}</div>{% endif %}
+            </div>
+            <div class="dk-vs">đấu</div>
+            <div class="dk-team-side dk-team-side-b{% if t.winner == 1 %} dk-winner{% endif %}">
+                <div class="dk-side-label">Bên B{% if my_side == 1 %}, của em{% endif %}</div>
+                <div class="dk-side-name">{{ t.side_b.display_name }}</div>
+                {% if t.status == 'xong' %}<div class="dk-score">{{ t.gold_b }}</div>{% endif %}
+            </div>
+        </div>
+
+        {% if t.is_pending %}
+            <p class="dk-summary"><span class="dk-badge dk-badge-pending">đang chờ</span>
+                <span id="dk-status" data-url="{{ url('hcmus_dk_trang_thai', arena_record.slug, t.id) }}">{{ label }}</span></p>
+            <p class="dk-hint" style="text-align: center">Trang tự cập nhật khi trận xong.</p>
+            <script>
+            (function () {
+                var el = document.getElementById('dk-status');
+                var url = el.getAttribute('data-url');
+                function poll() {
+                    fetch(url, {credentials: 'same-origin', cache: 'no-store'})
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) {
+                            if (d.status === 'xong' || d.status === 'loi') {
+                                location.reload();
+                                return;
+                            }
+                            el.textContent = d.label + (d.ahead ? ' (trước trận này còn ' + d.ahead + ' trận)' : '');
+                            setTimeout(poll, 1500);
+                        })
+                        .catch(function () { setTimeout(poll, 3000); });
+                }
+                setTimeout(poll, 1500);
+            })();
+            </script>
+        {% elif t.status == 'loi' %}
+            <p class="dk-summary"><span class="dk-badge dk-badge-error">lỗi</span> {{ t.summary }}</p>
+        {% else %}
+            <p class="dk-summary">{{ t.summary }}</p>
+        {% endif %}
+    </section>
+
+    {% if t.status == 'xong' %}
+        <section class="dk-section">
+            <div class="dk-heading">
+                <h3>Xem trận</h3>
+                <a href="{{ url('hcmus_dk_nhat_ky', arena_record.slug, t.id) }}?tai=1">Tải nhật ký (.jsonl)</a>
+            </div>
+            {% include "hcmus/doikhang/viewer.html" ignore missing %}
+            <div id="dk-viewer-host" class="dk-viewer-host"
+                 data-url="{{ url('hcmus_dk_nhat_ky', arena_record.slug, t.id) }}"
+                 data-side="{% if my_side is not none %}{{ my_side }}{% endif %}"></div>
+            <script>
+            (function () {
+                var el = document.getElementById('dk-viewer-host');
+                var side = el.getAttribute('data-side');
+                var options = {url: el.getAttribute('data-url'),
+                               mySide: side === '' ? null : parseInt(side, 10)};
+                if (window.DKViewer && typeof window.DKViewer.mount === 'function') {
+                    window.DKViewer.mount(el, options);
+                } else {
+                    el.textContent = 'Chưa có giao diện xem trận trên site. Tải nhật ký về rồi mở '
+                        + 'bằng cong-cu/xem_tran.html trong bộ khởi đầu.';
+                }
+            })();
+            </script>
+        </section>
+    {% endif %}
+
+    {% if compile_log_a or compile_log_b %}
+        <section class="dk-section">
+            <h3>Nhật ký dịch</h3>
+            {% if compile_log_a %}
+                <h4>Bên A: {{ t.side_a.display_name }}</h4>
+                <pre class="dk-code">{{ compile_log_a }}</pre>
+            {% endif %}
+            {% if compile_log_b %}
+                <h4>Bên B: {{ t.side_b.display_name }}</h4>
+                <pre class="dk-code">{{ compile_log_b }}</pre>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if t.status == 'xong' and (can_view_a or can_view_b) %}
+        <section class="dk-section">
+            <h3>Đầu ra lỗi (cerr)</h3>
+            <p class="dk-hint">Những gì chương trình in ra cerr. Site giữ tối đa 16 KB mỗi bên,
+                chia đều cho các ván. Em chỉ thấy phần của bên mình.</p>
+            {% if can_view_a %}
+                <h4>Bên A: {{ t.side_a.display_name }}</h4>
+                {% if t.stderr_a %}<pre class="dk-code">{{ t.stderr_a }}</pre>{% else %}<p class="dk-empty">Không in gì.</p>{% endif %}
+            {% endif %}
+            {% if can_view_b %}
+                <h4>Bên B: {{ t.side_b.display_name }}</h4>
+                {% if t.stderr_b %}<pre class="dk-code">{{ t.stderr_b }}</pre>{% else %}<p class="dk-empty">Không in gì.</p>{% endif %}
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if manager and t.error %}
+        <section class="dk-section">
+            <h3>Lỗi hệ thống (chỉ giảng viên thấy)</h3>
+            <pre class="dk-code">{{ t.error }}</pre>
+        </section>
+    {% endif %}
+</div>
+{% endblock %}

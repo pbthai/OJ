@@ -155,6 +155,68 @@ $(function () {
         $nav_list.removeClass('show-list');
     });
 
+    // FIT-HCMUS: thanh menu phải nằm trọn một hàng mà không đè lên #user-links.
+    // Mốc 760px trong navbar.scss chỉ đúng với số mục mặc định, trong khi số mục đổi
+    // theo vai trò (nhân viên, giám thị, thí sinh đang thi thấy thêm mục) và theo tab
+    // quản trị thêm vào, nên phải đo. Không vừa thì thử thu gọn (nav-compact), vẫn
+    // không vừa thì gập thành nút ba gạch như màn hẹp (nav-collapsed).
+    var $navigation = $('#navigation');
+    var user_links = document.getElementById('user-links');
+    var nav_narrow = window.matchMedia('(max-width: 760px)');
+
+    function nav_fits() {
+        var $items = $nav_list.children('li:visible').not('.home-nav-element');
+        if (!$items.length)
+            return true;
+        var top = $items[0].offsetTop;
+        var limit = user_links.getBoundingClientRect().left - 8;
+        var fits = true;
+        $items.each(function () {
+            if (Math.abs(this.offsetTop - top) > 10 || this.getBoundingClientRect().right > limit)
+                fits = false;
+        });
+        return fits;
+    }
+
+    function fit_nav() {
+        $navigation.removeClass('nav-compact nav-collapsed');
+        if (!user_links || nav_narrow.matches)
+            return;
+        if (!nav_fits()) {
+            $navigation.addClass('nav-compact');
+            if (!nav_fits())
+                $navigation.removeClass('nav-compact').addClass('nav-collapsed');
+        }
+        // Danh sách chỉ trượt ra ở chế độ gập. Rời chế độ đó thì đóng lại, kẻo lần gập
+        // sau nó tự bung ra khi chưa ai bấm.
+        if (!$navigation.hasClass('nav-collapsed'))
+            $nav_list.removeClass('show-list');
+    }
+
+    var fit_nav_queued = false;
+    function queue_fit_nav() {
+        if (fit_nav_queued)
+            return;
+        fit_nav_queued = true;
+        window.requestAnimationFrame(function () {
+            fit_nav_queued = false;
+            fit_nav();
+        });
+    }
+    $(window).on('resize load', queue_fit_nav);
+    if (document.fonts && document.fonts.ready)
+        document.fonts.ready.then(queue_fit_nav);
+    // Logo riêng của kỳ thi không khai bề ngang, còn #user-links rộng ra khi có thông
+    // báo mới: hai thứ này đổi cỡ mà cửa sổ không đổi.
+    if (window.ResizeObserver && user_links) {
+        var nav_observer = new ResizeObserver(queue_fit_nav);
+        nav_observer.observe(user_links);
+        $nav_list.children('.home-nav-element').each(function () {
+            nav_observer.observe(this);
+        });
+    }
+    fit_nav();
+
     $.ajaxSetup({
         beforeSend: function (xhr, settings) {
             if (!(/^(GET|HEAD|OPTIONS|TRACE)$/.test(settings.type)) && !this.crossDomain)

@@ -206,19 +206,24 @@ nav {
     display: none;
 }
 
-@media (max-width: 760px) {
-    #navigation {
-        height: 36px;
+// FIT-HCMUS: bố cục menu gập (nút ba gạch) tách thành mixin để dùng hai chỗ: màn hẹp
+// như bản gốc, và #navigation.nav-collapsed do common.js gắn khi các mục không còn vừa
+// một hàng. Mốc 760px chỉ đúng với số mục mặc định, trong khi số mục đổi theo vai trò
+// (nhân viên, giám thị, thí sinh đang thi thấy thêm mục) và theo tab quản trị thêm vào.
+// Gọi không tham số thì ra đúng các selector và giá trị của bản gốc.
+@mixin nav-collapsed($nav: '#navigation', $in: '', $height: 36px, $icon-margin: 4px, $small-links: true) {
+    #{$nav} {
+        height: $height;
     }
 
-    #navicon {
+    #{$in}#navicon {
         transition-duration: 0.25s;
         display: block;
         line-height: 26px;
         font-size: 2em;
         color: #FFF;
         padding: 0 0.25em;
-        margin: 4px 0.25em;
+        margin: $icon-margin 0.25em;
         white-space: nowrap;
         float: left;
 
@@ -229,12 +234,12 @@ nav {
         }
     }
 
-    #nav-list {
+    #{$in}#nav-list {
         display: none;
         padding: 0;
         margin: 0;
         position: fixed;
-        top: 36px;
+        top: $height;
         background: $color_brand;
         bottom: 0;
         width: 8em;
@@ -274,13 +279,63 @@ nav {
         }
     }
 
-    #user-links > ul > li > a > span {
-        padding: 6px 8px;
+    @if $small-links {
+        #{$in}#user-links > ul > li > a > span {
+            padding: 6px 8px;
+        }
+    }
+}
+
+@media (max-width: 760px) {
+    @include nav-collapsed;
+}
+
+// Bản gập trên màn rộng. :where() giữ độ ưu tiên bằng đúng bản màn hẹp, nên thứ tự áp
+// luật y như trên điện thoại (huy hiệu thông báo vẫn thắng như ở đó). Thanh giữ cao 56px
+// và #user-links giữ cỡ thường, vì vài trang đặt phần tử cố định ngay dưới mốc 56px
+// (thanh bên của trang blog dạng tạp chí).
+@include nav-collapsed('#navigation:where(.nav-collapsed)', ':where(#navigation.nav-collapsed) ', 56px, 15px, false);
+
+// Trên màn rộng cửa sổ có thể thấp hơn danh sách (nhân viên thấy nhiều mục), nên danh
+// sách phải cuộn được. Khung cuộn cắt mất menu con bay sang phải, nên menu con mở ngay
+// dưới mục cha khi bấm dấu ">" và thôi tự bung khi rê chuột qua.
+:where(#navigation.nav-collapsed) #nav-list {
+    overflow-y: auto;
+
+    li ul {
+        position: static;
+        box-shadow: none;
+    }
+
+    li:hover > ul:not(.show-list),
+    li:active > ul:not(.show-list),
+    li:focus > ul:not(.show-list) {
+        display: none !important;
+    }
+}
+
+// FIT-HCMUS: bậc thu gọn, common.js gắn khi bớt khoảng đệm và cỡ chữ là menu đủ chỗ.
+// Mục đang chọn vốn lấy viền trong suốt 5px cộng đệm 2px làm khoảng hai bên, nên bớt
+// ở viền chứ không ở đệm. Chữ nhỏ lại làm hàng thấp đi 2px, nên giữ thanh cao 56px.
+#navigation.nav-compact {
+    height: 56px;
+}
+
+#navigation.nav-compact #nav-list > li:not(.home-nav-element) > a {
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: 0.9em;
+
+    &.active {
+        padding-left: 0;
+        padding-right: 0;
+        border-left-width: 4px;
+        border-right-width: 4px;
     }
 }
 
 @media not all and (max-width: 760px) {
-    #nav-list {
+    #navigation:not(.nav-collapsed) #nav-list {
         li {
             &.home-menu-item {
                 display: none;

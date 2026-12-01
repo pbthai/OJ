@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{# Trang chính của một đấu trường (hcmus/doikhang/views.py:arena). Chuỗi viết thẳng
+   tiếng Việt, không qua _(). Mọi chuỗi người dùng nhập (nhãn, tên) đều qua autoescape,
+   không dùng |safe cho chúng; chỉ MO-TA.md của bộ đã cài đi qua bộ lọc markdown. #}
+{% block media %}
+    {% include "hcmus/doikhang/styles.html" %}
+{% endblock %}
+
+{% macro strategy_badge(strategy_record) -%}
+    {%- if strategy_record.status == 'ok' -%}<span class="dk-badge dk-badge-ok">dịch được</span>
+    {%- elif strategy_record.status == 'loi' -%}<span class="dk-badge dk-badge-error">dịch lỗi</span>
+    {%- elif strategy_record.status == 'dang' -%}<span class="dk-badge dk-badge-running">đang dịch</span>
+    {%- else -%}<span class="dk-badge dk-badge-pending">chờ dịch</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro match_badge(t) -%}
+    {%- if t.status == 'xong' -%}<span class="dk-badge dk-badge-done">xong</span>
+    {%- elif t.status == 'loi' -%}<span class="dk-badge dk-badge-error">lỗi</span>
+    {%- elif t.status == 'dang' -%}<span class="dk-badge dk-badge-running">đang chạy</span>
+    {%- else -%}<span class="dk-badge dk-badge-pending">đang chờ</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro match_table(records, show_creator=False) %}
+    <div class="dk-scroll">
+    <table class="dk-table">
+        <thead><tr>
+            <th>Trận</th><th>Lúc</th><th>Bên A</th><th>Bên B</th><th>Bản đồ</th>
+            {% if show_creator %}<th>Người chạy</th>{% endif %}
+            <th>Kết quả</th>
+        </tr></thead>
+        <tbody>
+        {% for t in records %}
+            <tr>
+                <td><a href="{{ url('hcmus_dk_tran', arena_record.slug, t.id) }}">#{{ t.id }}</a></td>
+                <td>{{ relative_time(t.created_at) }}</td>
+                <td>{{ t.side_a.display_name }}</td>
+                <td>{{ t.side_b.display_name }}</td>
+                <td>{{ t.map_name }}</td>
+                {% if show_creator %}<td>{% if t.creator %}{{ t.creator.display_name }}{% endif %}</td>{% endif %}
+                <td>{{ match_badge(t) }} {{ t.summary }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+{% endmacro %}
+
+{% macro map_select(code) %}
+    <div class="dk-field">
+        <label for="{{ code }}">Bản đồ</label>
+        <select name="map_index" id="{{ code }}">
+            <option value="random">Ngẫu nhiên</option>
+            {% for b in map_index %}<option value="{{ b.index }}">{{ b.index }}. {{ b.name }}</option>{% endfor %}
+        </select>
+    </div>
+{% endmacro %}
+
+{% block body %}
+<div class="dk">
+    {% if messages %}
+        <ul class="dk-messages">
+            {% for m in messages %}
+                <li class="dk-alert {% if m.level_tag == 'error' %}dk-alert-error{% elif m.level_tag == 'success' %}dk-alert-success{% endif %}">{{ m }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    {% if not arena %}
+        <div class="dk-alert dk-alert-error">Đấu trường này chưa cài xong bộ trò chơi trên máy chủ.
+            Báo giảng viên.</div>
+    {% endif %}
+    {% if not arena_record.is_open %}
+        <div class="dk-alert dk-alert-warning">Đấu trường đang đóng: xem lại được chiến thuật và trận
+            cũ, nhưng chưa nộp bài hay chạy trận mới.{% if manager %} Giảng viên vẫn chạy được.{% endif %}</div>
+    {% endif %}
+
+    <ul class="dk-contents">
+        <li><a href="#luat">Luật chơi</a></li>
+        <li><a href="#chien-thuat">Chiến thuật của em</a></li>
+        <li><a href="#chay">Chạy trận</a></li>
+        <li><a href="#tran-cua-em">Trận của em</a></li>
+        {% if manager %}<li><a href="#giang-vien">Giảng viên</a></li>{% endif %}
+    </ul>
+
+    {# ---------------------------------------------------------------- luật chơi #}
+    <section id="luat" class="dk-section">
+        <div class="dk-heading">
+            <h3>Luật chơi</h3>
+            {% if arena %}
+                <a class="button" href="{{ url('hcmus_dk_bo_khoi_dau', arena_record.slug) }}">Tải bộ khởi đầu</a>
+            {% endif %}
+        </div>
+        {% if arena %}
+            <p class="dk-hint">Bộ khởi đầu có header tranhmo.h, dự án mẫu, công cụ thử tại máy
+                và trang xem trận chạy ngoại tuyến. Phiên bản {{ arena.version }}.</p>
+        {% endif %}
+        {% if description %}
+            <details class="dk-details" {% if not my_strategies %}open{% endif %}>
+                <summary>Đọc luật</summary>
+                <div class="dk-description">{{ description|markdown('problem', MATH_ENGINE)|reference|str|safe }}</div>
+            </details>
+        {% else %}
+            <p class="dk-empty">Chưa có trang luật chơi.</p>
+        {% endif %}
+        {% if bots %}
+            <h4>Bot của thầy</h4>
+            <table class="dk-table">
+                <tbody>
+                {% for b in bots %}
+                    <tr><td><b>{{ b.name }}</b>{% if b.level %} <span class="dk-hint">cấp {{ b.level }}</span>{% endif %}</td>
+                        <td>{{ b.description }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </section>
+
+    {# ---------------------------------------------------------------- chiến thuật #}
+    <section id="chien-thuat" class="dk-section">
+        <div class="dk-heading">
+            <h3>Chiến thuật của em</h3>
+            <span class="dk-hint">{{ strategy_count }} / {{ arena_record.max_strategies }} bản chưa ẩn</span>
+        </div>
+        {% if my_strategies %}
+            <div class="dk-scroll">
+            <table class="dk-table">
+                <thead><tr><th>Nhãn</th><th>Trạng thái</th><th>Nộp lúc</th></tr></thead>
+                <tbody>
+                {% for strategy_record in my_strategies %}
+                    <tr>
+                        <td><a href="{{ url('hcmus_dk_chien_thuat', arena_record.slug, strategy_record.id) }}">{{ strategy_record.name }}</a></td>
+                        <td>{{ strategy_badge(strategy_record) }}</td>
+                        <td>{{ relative_time(strategy_record.created_at) }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% if my_strategies|selectattr('status', 'in', ['cho', 'dang'])|list %}
+                <p class="dk-hint">Có bản đang dịch. Tải lại trang sau vài giây để xem kết quả.</p>
+            {% endif %}
+        {% else %}
+            <p class="dk-empty">Em chưa nộp chiến thuật nào.</p>
+        {% endif %}
+
+        {% if arena and can_submit %}
+            <h4>Nộp bản mới</h4>
+            <form method="post" action="{{ url('hcmus_dk_nop', arena_record.slug) }}" enctype="multipart/form-data" class="dk-form">
+                {% csrf_token %}
+                <div class="dk-field">
+                    <label for="dk-submit-name">Nhãn</label>
+                    <input type="text" name="name" id="dk-submit-name" maxlength="60" placeholder="ví dụ: tham lam v2">
+                </div>
+                <div class="dk-field dk-file-picker">
+                    <label for="dk-submit-files">Tệp mã nguồn</label>
+                    <input type="file" name="payload" id="dk-submit-files" multiple accept=".h,.hpp,.cpp,.zip" required>
+                </div>
+                <div class="dk-field"><button type="submit" class="button">Nộp</button></div>
+                <p class="dk-hint dk-wide-field">Chọn nhiều tệp .h, .hpp, .cpp cùng lúc, hoặc một
+                    tệp .zip nếu mã chia thư mục. Không nộp kèm tranhmo.h, không viết hàm main.
+                    Tối đa {{ limits.payload }} tệp, {{ limits.per_file }} KB mỗi tệp,
+                    {{ limits.total }} KB tổng.</p>
+            </form>
+        {% endif %}
+    </section>
+
+    {# ---------------------------------------------------------------- chạy trận #}
+    <section id="chay" class="dk-section">
+        <h3>Chạy trận</h3>
+        {% if not arena or not can_submit %}
+            <p class="dk-empty">Chưa chạy trận được lúc này.</p>
+        {% elif not bots %}
+            <p class="dk-empty">Đấu trường chưa có bot nào để đấu.</p>
+        {% else %}
+            <form method="post" action="{{ url('hcmus_dk_chay', arena_record.slug) }}" enctype="multipart/form-data" class="dk-form">
+                {% csrf_token %}
+                <div class="dk-field">
+                    <label for="dk-run-strategy">Chiến thuật của em</label>
+                    <select name="strategy" id="dk-run-strategy">
+                        {% for strategy_record in runnable_strategies %}
+                            <option value="{{ strategy_record.id }}">{{ strategy_record.name }}{% if strategy_record.status != 'ok' %} (chưa dịch xong){% endif %}</option>
+                        {% else %}
+                            <option value="">(chưa có, chọn tệp bên cạnh)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <span class="dk-or">hoặc nộp mới</span>
+                <div class="dk-field dk-file-picker">
+                    <label for="dk-run-files">Tệp mã nguồn</label>
+                    <input type="file" name="payload" id="dk-run-files" multiple accept=".h,.hpp,.cpp,.zip">
+                    <input type="text" name="name" maxlength="60" placeholder="nhãn cho bản mới" aria-label="Nhãn cho bản mới">
+                </div>
+                <div class="dk-field">
+                    <label for="dk-run-bot">Đối thủ</label>
+                    <select name="opponents" id="dk-run-bot">
+                        {% for b in bots %}<option value="{{ b.id }}">{{ b.name }} (bot)</option>{% endfor %}
+                        {% if bots|length > 1 %}<option value="all">Đấu với tất cả bot ({{ bots|length }} trận)</option>{% endif %}
+                    </select>
+                </div>
+                {{ map_select('dk-run-map') }}
+                <div class="dk-field"><button type="submit" class="button">Chạy</button></div>
+                <p class="dk-hint dk-wide-field">Mỗi lần chạy là một loạt hai ván đổi bên trên cùng
+                    bản đồ. Đã chọn tệp thì hệ thống nộp bản mới rồi chạy bằng bản đó. Mỗi lúc tối
+                    đa 3 trận đang chờ, {{ arena_record.max_matches_per_hour }} trận mỗi giờ.</p>
+            </form>
+        {% endif %}
+    </section>
+
+    {# ---------------------------------------------------------------- trận của em #}
+    <section id="tran-cua-em" class="dk-section">
+        <h3>Trận của em</h3>
+        {% if my_matches %}
+            {{ match_table(my_matches) }}
+            {% if my_matches|selectattr('is_pending')|list %}
+                <p class="dk-hint">Có trận chưa xong. Bấm vào trận để theo dõi, trang trận tự cập nhật.</p>
+            {% endif %}
+        {% else %}
+            <p class="dk-empty">Chưa có trận nào.</p>
+        {% endif %}
+    </section>
+
+    {# ---------------------------------------------------------------- giảng viên #}
+    {% if manager %}
+    <section id="giang-vien" class="dk-section">
+        <h3>Giảng viên</h3>
+        {% if arena %}
+            <h4>Chạy trận giữa hai chiến thuật bất kỳ</h4>
+            {% macro side_select(name, label) %}
+                <div class="dk-field">
+                    <label for="dk-manager-{{ name }}">{{ label }}</label>
+                    <select name="{{ name }}" id="dk-manager-{{ name }}">
+                        <optgroup label="Bot của thầy">
+                            {% for b in bots %}<option value="{{ b.id }}">{{ b.name }} (bot)</option>{% endfor %}
+                        </optgroup>
+                        {% for p, records in student_groups %}
+                            <optgroup label="{{ p.display_name }} ({{ p.user.username }})">
+                                {% for strategy_record in records %}<option value="{{ strategy_record.id }}">{{ p.display_name }} · {{ strategy_record.name }}{% if strategy_record.status != 'ok' %} (chưa dịch xong){% endif %}</option>{% endfor %}
+                            </optgroup>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% endmacro %}
+            <form method="post" action="{{ url('hcmus_dk_chay', arena_record.slug) }}" class="dk-form">
+                {% csrf_token %}
+                <input type="hidden" name="mode" value="manager">
+                {{ side_select('side_a', 'Bên A') }}
+                {{ side_select('side_b', 'Bên B') }}
+                {{ map_select('dk-manager-map') }}
+                <div class="dk-field"><button type="submit" class="button">Chạy</button></div>
+            </form>
+        {% endif %}
+
+        <h4>Sinh viên ({{ student_count }})</h4>
+        {% if student_rows %}
+            <div class="dk-scroll">
+            <table class="dk-table">
+                <thead><tr><th>Sinh viên</th><th>Tài khoản</th><th class="dk-number">Chiến thuật</th>
+                    <th class="dk-number">Dịch được</th><th class="dk-number">Trận đã chạy</th><th>Nộp lần cuối</th></tr></thead>
+                <tbody>
+                {% for r in student_rows %}
+                    <tr>
+                        <td>{{ r.p.display_name }}</td>
+                        <td>{{ link_user(r.p) }}</td>
+                        <td class="dk-number">{{ r.count }}</td>
+                        <td class="dk-number">{{ r.compiled_count }}</td>
+                        <td class="dk-number">{{ r.match_count }}</td>
+                        <td>{% if r.last %}{{ relative_time(r.last) }}{% else %}<span class="dk-hint">chưa nộp</span>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% if student_rows_truncated %}<p class="dk-hint">Chỉ hiện {{ student_rows|length }} người đầu.</p>{% endif %}
+        {% else %}
+            <p class="dk-empty">Chưa có sinh viên nào. Thêm thành viên hoặc tổ chức trong trang quản trị.</p>
+        {% endif %}
+
+        <h4>Mọi trận gần đây</h4>
+        {% if recent_matches %}
+            {{ match_table(recent_matches, True) }}
+        {% else %}
+            <p class="dk-empty">Chưa có trận nào.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
