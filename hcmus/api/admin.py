@@ -31,7 +31,7 @@ class ReadOnlySuperuserAdmin(admin.ModelAdmin):
 
 @admin.register(ApiKey)
 class ApiKeyAdmin(ReadOnlySuperuserAdmin):
-    fields = ('user', 'name', 'prefix', 'scopes', 'organizations', 'created_at', 'expires_at',
+    fields = ('user', 'name', 'prefix', 'scopes', 'class_limited', 'organizations', 'created_at', 'expires_at',
               'last_used_at', 'last_used_ip', 'revoked_at')
     list_display = ('name', 'prefix', 'user', 'expires_at', 'last_used_at', 'revoked_at')
 

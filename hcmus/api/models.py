@@ -19,6 +19,7 @@ class ApiKey(models.Model):
     prefix = models.CharField(max_length=8, unique=True, validators=[RegexValidator(r'^[a-z0-9]{8}$')])
     secret_hash = models.CharField(max_length=64, editable=False)
     scopes = models.JSONField(default=list)
+    class_limited = models.BooleanField(default=False)
     organizations = models.ManyToManyField('judge.Organization', blank=True, related_name='hcmus_api_keys')
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
@@ -27,17 +28,20 @@ class ApiKey(models.Model):
     revoked_at = models.DateTimeField(null=True, blank=True)
 
     @classmethod
-    def issue(cls, user, name, scopes, days=30):
+    def issue(cls, user, name, scopes, days=30, *, organizations=()):
         if not 1 <= days <= 180 or not set(scopes) <= set(ACTIVE_SCOPES):
             raise ValueError('Hạn hoặc scope không hợp lệ.')
+        organizations = list(organizations)
         secret = secrets.token_urlsafe(32)
         while True:
             prefix = ''.join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(8))
             if not cls.objects.filter(prefix=prefix).exists():
                 break
         key = cls.objects.create(user=user, name=name, prefix=prefix, scopes=list(scopes),
+                                 class_limited=bool(organizations),
                                  secret_hash=hashlib.sha256(secret.encode('ascii')).hexdigest(),
                                  expires_at=timezone.now() + timedelta(days=days))
+        key.organizations.set(organizations)
         return key, f'ojk_{prefix}.{secret}'
 
     @property

@@ -1,7 +1,7 @@
 """R1–R4: mọi đối tượng được lấy từ queryset đã giới hạn quyền hiện tại."""
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -23,7 +23,7 @@ class Access:
         self.key = key
         self.user = key.user
         self.classes = managed_classes(self.user)
-        self.restricted = key.organizations.exists()
+        self.restricted = key.class_limited
         if self.restricted:
             self.classes = self.classes.filter(pk__in=key.organizations.values('pk'))
 
@@ -45,31 +45,59 @@ class Access:
         return Contest.objects.filter(Q(authors=self.user.profile) | Q(curators=self.user.profile)).distinct()
 
     def contests(self, classes=None):
-        if classes is not None:
-            return Contest.objects.filter(organization__in=classes)
         condition = Q(organization__in=self.classes)
-        if not self.restricted:
+        if classes is not None:
+            condition &= Q(organization__in=classes)
+        condition &= Q(pk__in=Contest.get_visible_contests(self.user).values('pk'))
+        if classes is None and not self.restricted:
             condition |= Q(pk__in=self.editable_contests().values('pk'))
-        return Contest.objects.filter(condition).distinct()
+        return (Contest.objects.filter(condition).distinct()
+                .annotate(total_points=Sum('contest_problems__points')))
+
+    def result_contests(self, classes=None):
+        # Reuse the web predicate rather than duplicating its timing, explicit
+        # scoreboard grants and after-participation rules in another SQL policy.
+        queryset = self.contests(classes)
+        visible_ids = [contest.pk for contest in queryset if contest.can_see_full_scoreboard(self.user)]
+        return queryset.filter(pk__in=visible_ids)
+
+    def submission_list_contests(self, classes=None):
+        # Web hides other people's submissions while the scoreboard is hidden or the
+        # contest is frozen (Contest.can_see_full_submission_list); the API follows it.
+        queryset = self.contests(classes)
+        visible_ids = [contest.pk for contest in queryset if contest.can_see_full_submission_list(self.user)]
+        return queryset.filter(pk__in=visible_ids)
 
     def contest(self, key):
         return get_object_or_404(self.contests(), key=key)
 
-    def submissions(self, classes=None):
-        contests = self.contests(classes)
+    def submissions(self, classes=None, *, results_only=False):
+        contests = self.result_contests(classes) if results_only else self.submission_list_contests(classes)
         # Both references must agree with the scope. Null contest_object on old data is
         # allowed only when the canonical ContestSubmission relation belongs to scope.
         in_contest = Q(contest__participation__contest__in=contests) & (
             Q(contest_object__isnull=True) | Q(contest_object__in=contests))
         in_contest |= Q(contest__isnull=True, contest_object__in=contests)
-        practice = Q(contest__isnull=True, contest_object__isnull=True, user__in=self.students(classes))
+        practice = Q(contest__isnull=True, contest_object__isnull=True, user__in=self.students(classes),
+                     problem__in=self.problems())
         return Submission.objects.filter(in_contest | practice).distinct()
 
     def submission(self, id):
         return get_object_or_404(self.submissions(), pk=id)
 
     def problems(self):
-        return Problem.get_visible_problems(self.user).distinct()
+        queryset = Problem.get_visible_problems(self.user)
+        # is_accessible_by denies every problem while the user's current contest
+        # has not started. Its other visibility branches match get_visible_problems.
+        current = self.user.profile.current_contest
+        if current is not None and not current.contest.can_join:
+            return queryset.none()
+        if self.restricted:
+            queryset = queryset.filter(
+                Q(is_public=True, is_organization_private=False) |
+                Q(is_organization_private=True, organization__in=self.classes) |
+                Q(contests__contest__in=self.contests(self.classes)))
+        return queryset.distinct()
 
     def problem(self, code):
         # get_visible_problems includes contest staff in this fork. Keep the same

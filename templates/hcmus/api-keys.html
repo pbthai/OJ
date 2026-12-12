@@ -34,7 +34,7 @@
 <td>{{ key.name }}<br><code>{{ key.prefix }}</code></td>
 <td>{{ key.scopes|join(', ') }}</td>
 <td>{% for org in key.organizations.all() %}{{ org.slug }}{% if not loop.last %}, {% endif %}
-{% else %}Mọi lớp đang quản trị{% endfor %}</td>
+{% else %}{{ 'Không còn lớp nào' if key.class_limited else 'Mọi lớp đang quản trị' }}{% endfor %}</td>
 <td>{{ key.created_at }}</td><td>{{ key.expires_at }}</td><td>{{ key.last_used_at or 'Chưa dùng' }}</td>
 <td>{{ key.state }}</td>
 <td>{% if not key.revoked_at %}

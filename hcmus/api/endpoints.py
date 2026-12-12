@@ -3,19 +3,24 @@ from collections import Counter, defaultdict
 from datetime import timedelta
 from pathlib import Path
 
-from django.db.models import Count, Max, Q, Sum
+from django.contrib.sites.shortcuts import get_current_site
+from django.db.models import Count, F, Max, Q, Sum, Window
+from django.db.models.functions import Rank
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.translation import get_language
 
-from hcmus.api.core import APIError, json_response, page, require_scope
+from hcmus.api.core import APIError, json_response, page, page_items, require_scope
 from hcmus.api.exports import table_response
 from hcmus.api.models import ApiLog
 from hcmus.api.registry import openapi_document
 from hcmus.services.api_access import has_exam
 from hcmus.services.api_data import (contest_info, gradebook, live_results, person, progress, score,
                                      submission_info, timestamp)
+from judge.middleware import MiscConfigDict
 from judge.models import ContestProblem, Judge, ProblemTestCase, Submission
+from judge.models.problem import ProblemTestcaseResultAccess
 
 # Synchronous phase 1 has no jobs endpoint. Bound work before constructing tables.
 LARGE_EXPORT_CELLS = 10000
@@ -31,10 +36,17 @@ def resolve_objects(request, path):
         objects['student'] = access.student(objects['class'], path['username'])
     if 'key' in path:
         objects['contest'] = access.contest(path['key'])
+        if request.api_endpoint.name == 'results' and not objects['contest'].can_see_full_scoreboard(request.user):
+            raise Http404
     if 'code' in path:
         objects['problem'] = access.problem(path['code'])
     if 'id' in path:
         objects['submission'] = access.submission(path['id'])
+        if request.api_endpoint.name == 'source':
+            from judge.views.submission import hcmus_khoa_xem_source
+            request.misc_config = MiscConfigDict(language=get_language(), domain=get_current_site(request).domain)
+            if hcmus_khoa_xem_source(request) or not objects['submission'].can_see_detail(request.user):
+                raise Http404
     for field in ('class', 'used_in_class'):
         if field in params:
             organization = access.class_(params[field])
@@ -70,7 +82,11 @@ def resolve_objects(request, path):
         else:
             contests = list(access.contests(objects['organizations']).select_related('organization')
                             .order_by('start_time', 'pk'))
-        objects['contests'] = contests
+        omitted = [contest.key for contest in contests if not contest.can_see_full_scoreboard(request.user)]
+        if 'contests' in params and omitted:
+            raise Http404
+        objects['omitted_contests'] = omitted
+        objects['contests'] = [contest for contest in contests if contest.key not in omitted]
     return objects
 
 
@@ -94,7 +110,7 @@ def class_info(organization, detail=False):
 
 def problem_info(problem, detail=False, user=None):
     row = {'code': problem.code, 'name': problem.name, 'points': problem.points, 'group': problem.group.name,
-           'types': list(problem.types.values_list('name', flat=True)), 'is_public': problem.is_public}
+           'types': [type_.name for type_ in problem.types.all()], 'is_public': problem.is_public}
     if detail:
         row.update({'time_limit': problem.time_limit, 'memory_limit': problem.memory_limit,
                     'test_count': ProblemTestCase.objects.filter(dataset=problem).filter(type='C').count(),
@@ -119,49 +135,56 @@ def submission_list(request, objects):
                                    'contest__participation__contest').order_by('-pk')
 
 
-def result_rows(contest):
-    participations = list(live_results([contest]).select_related('user__user').order_by('is_disqualified', '-score',
-                                                                                        'cumtime', 'tiebreaker', 'pk'))
-    problems = list(contest.contest_problems.select_related('problem'))
-    rows = []
-    previous, rank = None, 0
-    for index, participation in enumerate(participations, 1):
-        value = (participation.score, participation.cumtime, participation.tiebreaker)
-        if value != previous:
-            rank = index
-        previous = value
-        rows.append({**person(participation.user), 'rank': None if participation.is_disqualified else rank,
-                     'score': score(participation), 'is_disqualified': participation.is_disqualified,
-                     'cumtime': participation.cumtime, 'problems': {
-                         cp.problem.code: (contest.format.get_format_data_for_api(
-                             (participation.format_data or {}).get(str(cp.pk)),
-                             cp.points, frozen=False) or {}).get('points')
-                         for cp in problems}})
-    return rows
+def results_queryset(contest):
+    # SQL computes global ranks before LIMIT/OFFSET, including ties across pages.
+    order = [F('is_disqualified').asc(), F('score').desc(), F('cumtime').asc(), F('tiebreaker').asc()]
+    return (live_results([contest]).select_related('user__user')
+            .annotate(api_rank=Window(expression=Rank(), order_by=order))
+            .order_by('is_disqualified', '-score', 'cumtime', 'tiebreaker', 'pk'))
+
+
+def result_row(contest, participation, problems):
+    return {**person(participation.user), 'rank': None if participation.is_disqualified else participation.api_rank,
+            'score': score(participation), 'is_disqualified': participation.is_disqualified,
+            'cumtime': participation.cumtime, 'problems': {
+                cp.problem.code: (contest.format.get_format_data_for_api(
+                    (participation.format_data or {}).get(str(cp.pk)), cp.points, frozen=False) or {}).get('points')
+                for cp in problems}}
 
 
 def matrix(request, organization):
     access = request.api_access
-    columns = list(ContestProblem.objects.filter(contest__in=access.contests([organization]))
-                   .select_related('contest', 'problem').order_by('contest__start_time', 'contest_id', 'order', 'pk'))
-    students = (access.students([organization]).exclude(admin_of=organization)
-                .select_related('user').order_by('user__username'))
+    columns_query = (ContestProblem.objects.filter(contest__in=access.result_contests([organization]))
+                     .select_related('contest', 'problem').order_by('contest__start_time', 'contest_id', 'order', 'pk'))
+    students_query = (access.students([organization]).exclude(admin_of=organization)
+                      .select_related('user').order_by('user__username', 'pk'))
+    students, next_cursor = page_items(request, students_query)
+    export_guard(request, max(1, len(students)) * columns_query.count())
+    columns = list(columns_query)
     submissions = defaultdict(list)
-    for submission in access.submissions([organization]).filter(user__in=students,
-                                                                problem__in=[column.problem_id for column in columns]):
-        submissions[submission.user_id, submission.problem_id].append(submission)
+    queryset = (access.submissions([organization], results_only=True)
+                .filter(user_id__in=[student.pk for student in students],
+                        problem_id__in={column.problem_id for column in columns})
+                .select_related('contest__participation'))
+    for submission in queryset:
+        contest_id = submission.contest_object_id
+        if contest_id is None and hasattr(submission, 'contest'):
+            contest_id = submission.contest.participation.contest_id
+        submissions[submission.user_id, submission.problem_id, contest_id].append(submission)
     rows = []
     for student in students:
         states = []
         for column in columns:
-            attempts = submissions[student.pk, column.problem_id]
+            attempts = (submissions[student.pk, column.problem_id, column.contest_id] +
+                        submissions[student.pk, column.problem_id, None])
             on_time = [s for s in attempts if column.contest.start_time <= s.date <= column.contest.end_time]
             late = any(s.date > column.contest.end_time for s in attempts)
             state = 'ac' if any(s.result == 'AC' for s in on_time) else (
                 'late' if late else ('in_progress' if on_time else 'not_submitted'))
             states.append({'contest': column.contest.key, 'problem': column.problem.code, 'state': state})
         rows.append({**person(student), 'problems': states})
-    return page(request, rows, {'columns': [{'contest': c.contest.key, 'problem': c.problem.code} for c in columns]})
+    return json_response({'items': rows, 'next_cursor': next_cursor,
+                          'columns': [{'contest': c.contest.key, 'problem': c.problem.code} for c in columns]})
 
 
 def handle(request, **path):
@@ -185,6 +208,7 @@ def handle(request, **path):
         return json_response({**person(request.profile), 'scopes': request.api_key.scopes,
                               'expires_at': timestamp(request.api_key.expires_at),
                               'class_limits': list(request.api_key.organizations.values_list('slug', flat=True)),
+                              'class_limited': request.api_key.class_limited,
                               'classes': list(access.classes.order_by('slug').values_list('slug', flat=True)),
                               'rate_limit': request.api_rate, 'has_exam': has_exam()})
     if name == 'status':
@@ -229,9 +253,9 @@ def handle(request, **path):
         organization = objects['class']
         now, rows = timezone.now(), []
         students = access.students([organization]).exclude(admin_of=organization).select_related('user')
-        contests = access.contests([organization])
+        contests = access.result_contests([organization])
         ended_count = contests.filter(end_time__lt=now).count()
-        last_activity = dict(access.submissions([organization]).filter(user__in=students)
+        last_activity = dict(access.submissions([organization], results_only=True).filter(user__in=students)
                              .values('user_id').annotate(latest=Max('date')).values_list('user_id', 'latest'))
         # Deduplicate historical LIVE rows consistently with the gradebook.
         latest_parts = live_results(contests).filter(user__in=students).order_by().values('user_id', 'contest_id')
@@ -316,10 +340,16 @@ def handle(request, **path):
         return json_response(data)
     if name == 'results':
         contest = objects['contest']
-        problems = list(contest.contest_problems.select_related('problem').order_by('order', 'pk'))
+        problems_query = contest.contest_problems.select_related('problem').order_by('order', 'pk')
+        queryset = results_queryset(contest)
         if exporting:
-            export_guard(request, live_results([contest]).count() * (5 + len(problems)))
-        rows = result_rows(contest)
+            export_guard(request, queryset.count() * (5 + problems_query.count()))
+            participations, next_cursor = queryset, None
+        else:
+            participations, next_cursor = page_items(request, queryset)
+            export_guard(request, max(1, len(participations)) * (5 + problems_query.count()))
+        problems = list(problems_query)
+        rows = [result_row(contest, participation, problems) for participation in participations]
         if exporting:
             header = ['username', 'full_name', 'email', 'rank', 'score'] + [cp.problem.code for cp in problems]
             second = ['', '', '', '', f'{contest.name} ({sum(cp.points for cp in problems)})'] + [
@@ -327,12 +357,15 @@ def handle(request, **path):
             return table_response(format_, contest.key + '-ket-qua', header,
                                   [[row[field] for field in header[:5]] +
                                    [row['problems'].get(cp.problem.code) for cp in problems] for row in rows], second)
-        return page(request, rows, {'contest': contest_info(contest)})
+        return json_response({'items': rows, 'next_cursor': next_cursor, 'contest': contest_info(contest)})
     if name == 'submission':
         submission = objects['submission']
         data = submission_info(submission)
-        data['tests'] = list(submission.test_cases.order_by('case').values('case', 'status', 'time', 'memory', 'points',
-                                                                           'total', 'batch'))
+        if (submission.can_see_detail(request.user) and
+                (request.user.is_superuser or
+                 submission.problem.testcase_result_visibility_mode == ProblemTestcaseResultAccess.ALL_TEST_CASE)):
+            data['tests'] = list(submission.test_cases.order_by('case').values(
+                'case', 'status', 'time', 'memory', 'points', 'total', 'batch'))
         return json_response(data)
     if name == 'source':
         request.api_audit = {'action': 'read_source'}
@@ -353,5 +386,6 @@ def handle(request, **path):
             return table_response(format_, objects['class'].slug + '-so-diem', header,
                                   [[row[field] for field in header[:4]] + list(row['scores'].values())
                                    for row in data['items']], second)
-        return page(request, data['items'], {'as_of': data['as_of'], 'contests': data['contests']})
+        return page(request, data['items'], {'as_of': data['as_of'], 'contests': data['contests'],
+                                             'omitted_contests': objects['omitted_contests']})
     raise Http404

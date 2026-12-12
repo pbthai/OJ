@@ -179,7 +179,7 @@ def cursor_context(request):
     return hashlib.sha256(repr((request.api_key.pk, request.path, query)).encode()).hexdigest()
 
 
-def page(request, rows, extra=None, serializer=None):
+def page_items(request, rows):
     offset = 0
     context = cursor_context(request)
     cursor = request.api_params.get('cursor')
@@ -200,7 +200,11 @@ def page(request, rows, extra=None, serializer=None):
         query = request.GET.copy()
         query['cursor'] = next_cursor
         request.api_next_link = request.path + '?' + query.urlencode()
-    items = selected[:limit]
+    return selected[:limit], next_cursor
+
+
+def page(request, rows, extra=None, serializer=None):
+    items, next_cursor = page_items(request, rows)
     if serializer:
         items = [serializer(item) for item in items]
     return json_response({**(extra or {}), 'items': items, 'next_cursor': next_cursor})

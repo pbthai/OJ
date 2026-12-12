@@ -108,8 +108,11 @@ def response_content(endpoint):
             'next_cursor': {**nullable_string, 'description': 'Con trỏ cho cùng truy vấn và khóa, có hạn một ngày.'},
         }}
         if endpoint.name == 'gradebook':
-            schema['properties'].update({'as_of': param(format='date-time'),
-                                         'contests': {'type': 'array', 'items': contest}})
+            schema['properties'].update({
+                'as_of': param(format='date-time'), 'contests': {'type': 'array', 'items': contest},
+                'omitted_contests': {'type': 'array', 'items': param(),
+                                     'description': 'Contest đọc được nhưng chưa được xem bảng điểm đầy đủ.'},
+            })
     elif endpoint.name == 'source':
         schema = {'type': 'object', 'required': ['id', 'language', 'source'], 'properties': {
             'id': param('integer'), 'language': string, 'source': {**nullable_string, 'description': UNTRUSTED},

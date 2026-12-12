@@ -5,7 +5,7 @@ from datetime import timedelta
 from functools import wraps
 
 from django import forms
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.middleware.csrf import get_token
@@ -73,7 +73,6 @@ def log_web(request, action, key=None, count=None):
 
 
 @never_cache
-@login_required
 @csrf_protect
 @require_http_methods(['GET', 'POST'])
 @sensitive_post_parameters('totp')
@@ -84,6 +83,8 @@ def keys_page(request):
         raise Http404
     if current_mode == 'staff' and not request.user.is_staff:
         raise Http404
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
     allowed = eligible(request.user) and request.user.profile.is_totp_enabled
     reason = ''
     if not eligible(request.user):
@@ -116,8 +117,8 @@ def keys_page(request):
                         form.add_error('totp', 'Mã TOTP không hợp lệ hoặc đã được dùng.')
                     elif action == 'create':
                         data = form.cleaned_data
-                        key, full_key = ApiKey.issue(request.user, data['name'], data['scopes'], data['days'])
-                        key.organizations.set(data['organizations'])
+                        key, full_key = ApiKey.issue(request.user, data['name'], data['scopes'], data['days'],
+                                                     organizations=data['organizations'])
                         log_web(request, 'create', key)
                         create_form = KeyForm(request.user)
                     else:

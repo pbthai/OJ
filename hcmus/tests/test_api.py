@@ -45,6 +45,8 @@ class APITests(TestCase):
             profile = Profile.objects.create(user=user, language=cls.language,
                                              is_totp_enabled=name.startswith('teacher'),
                                              totp_key=cls.totp_secret if name.startswith('teacher') else None)
+            if name.startswith('teacher'):
+                user.user_permissions.add(Permission.objects.get(codename='edit_own_problem'))
             setattr(cls, name, user)
             setattr(cls, name + '_profile', profile)
         cls.org_a = Organization.objects.create(slug='class-a', name='Lớp A', short_name='A')
@@ -65,13 +67,13 @@ class APITests(TestCase):
                                              organization=organization,
                                              start_time=cls.now - timedelta(days=4),
                                              end_time=cls.now - timedelta(days=3),
-                                             is_visible=False)
+                                             is_visible=True)
             cp = ContestProblem.objects.create(contest=contest, problem=problem, points=100, order=0)
             setattr(cls, 'contest_' + suffix, contest)
             setattr(cls, 'cp_' + suffix, cp)
         cls.public = Problem.objects.create(code='public', name='Bài chung', group=cls.group, time_limit=1,
                                             memory_limit=65536, points=50, is_public=True)
-        cls.late_contest = Contest.objects.create(key='later', name='Sau', organization=cls.org_a,
+        cls.late_contest = Contest.objects.create(key='later', name='Sau', organization=cls.org_a, is_visible=True,
                                                   start_time=cls.now - timedelta(days=2),
                                                   end_time=cls.now - timedelta(days=1))
         ContestProblem.objects.create(contest=cls.late_contest, problem=cls.problem_a, points=80, order=0)
@@ -174,6 +176,8 @@ class APITests(TestCase):
     def test_restricted_key_overrides_owner_and_editor_permissions(self):
         self.org_b.admins.add(self.teacher_a_profile)
         self.teacher_a.user_permissions.add(Permission.objects.get(codename='edit_all_contest'))
+        self.key.class_limited = True
+        self.key.save(update_fields=['class_limited'])
         self.key.organizations.add(self.org_a)
         self.assert_problem(self.get('/classes/class-b'), 404)
         self.assert_problem(self.get('/contests/contest-b'), 404)
@@ -191,12 +195,16 @@ class APITests(TestCase):
         self.assert_problem(self.get('/contests/contest-b'), 404)
         self.teacher_a.user_permissions.add(Permission.objects.get(codename='edit_own_contest'))
         self.assertEqual(self.get('/contests/contest-b').status_code, 200)
+        self.key.class_limited = True
+        self.key.save(update_fields=['class_limited'])
         self.key.organizations.add(self.org_a)
         self.assert_problem(self.get('/contests/contest-b'), 404)
 
     def test_superuser_respects_key_class_restriction(self):
         get_user_model().objects.filter(pk=self.teacher_a.pk).update(is_superuser=True)
         self.assertEqual(self.get('/classes/class-b').status_code, 200)
+        self.key.class_limited = True
+        self.key.save(update_fields=['class_limited'])
         self.key.organizations.add(self.org_a)
         self.assert_problem(self.get('/classes/class-b'), 404)
 
@@ -638,11 +646,12 @@ class APITests(TestCase):
         sheet = load_workbook(io.BytesIO(self.get('/classes/class-a/gradebook?format=xlsx').content)).active
         self.assertEqual(sheet.cell(3, 2).data_type, 's')
 
-    def test_off_page_anonymous_and_unverified_session_are_404(self):
+    def test_off_page_preserves_core_totp_redirect(self):
         MiscConfig.objects.filter(key='hcmus_api').update(value='')
         self.assertEqual(self.client.get('/ket-noi-api/').status_code, 404)
         self.client.force_login(self.teacher_a)
-        self.assertEqual(self.client.get('/ket-noi-api/').status_code, 404)
+        # DMOJ checks the unverified session before invoking the keys view.
+        self.assertEqual(self.client.get('/ket-noi-api/').status_code, 302)
 
     def test_unexpected_error_is_problem_and_does_not_log_secret(self):
         with patch('hcmus.api.endpoints.has_exam', side_effect=RuntimeError(self.token)):
@@ -684,8 +693,8 @@ class APITests(TestCase):
         issued = []
         issue = ApiKey.issue
 
-        def capture_issue(*args):
-            result = issue(*args)
+        def capture_issue(*args, **kwargs):
+            result = issue(*args, **kwargs)
             issued.append(result[1])
             return result
 

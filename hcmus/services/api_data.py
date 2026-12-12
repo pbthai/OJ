@@ -4,7 +4,6 @@ from datetime import timedelta
 from statistics import median
 from zoneinfo import ZoneInfo
 
-from django.db.models import Sum
 from django.utils import timezone
 
 from judge.models import ContestParticipation, Profile
@@ -24,7 +23,7 @@ def contest_info(contest):
     return {'key': contest.key, 'name': contest.name,
             'class': contest.organization.slug if contest.organization else None,
             'start_time': timestamp(contest.start_time), 'end_time': timestamp(contest.end_time),
-            'max_score': contest.contest_problems.aggregate(total=Sum('points'))['total'] or 0}
+            'max_score': contest.total_points or 0}
 
 
 def live_results(contests):
@@ -73,7 +72,7 @@ def submission_info(submission):
 
 
 def progress(access, organization, student):
-    contests = list(access.contests([organization]).select_related('organization').order_by('start_time', 'pk'))
+    contests = list(access.result_contests([organization]).select_related('organization').order_by('start_time', 'pk'))
     participations = list(live_results(contests).select_related('user__user').order_by('pk'))
     mine = {part.contest_id: part for part in participations if part.user_id == student.pk}
     classmates = set(access.students([organization]).exclude(admin_of=organization).values_list('pk', flat=True))
@@ -85,7 +84,7 @@ def progress(access, organization, student):
         for pk, part in parts.items():
             if pk in totals and not part.is_disqualified:
                 totals[pk] += part.score
-    submissions = list(access.submissions([organization]).filter(user=student)
+    submissions = list(access.submissions([organization], results_only=True).filter(user=student)
                        .select_related('problem').order_by('date', 'pk'))
     solved = set()
     latest = {}
