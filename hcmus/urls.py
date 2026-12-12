@@ -2,8 +2,11 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from hcmus import views  # noqa: I202  app riêng, không phải thư viện bên thứ ba
+from hcmus.api.keys import keys_page
 
 urlpatterns = [
+    path('api/hcmus/v1/', include('hcmus.api.urls')),
+    path('ket-noi-api/', keys_page, name='hcmus_api_keys'),
     path('resolver/', views.resolver_index, name='hcmus_resolver_index'),
     path('resolver/<str:contest_key>/', views.resolver, name='hcmus_resolver'),
     path('resolver/<str:contest_key>/data.json', views.resolver_data, name='hcmus_resolver_data'),

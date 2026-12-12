@@ -1302,3 +1302,6 @@ def _bot_bao_ticket(sender, instance, created, **kwargs):
         link = ''
     bot_noi(None, 'ticket', 'Ticket mới: %s — %s' % (instance.title, instance.user), link)
 from hcmus.doikhang.models import Strategy, Arena, Match  # noqa: E305,E402,F401,I100  Đấu trường
+
+# Nạp model API để Django quản lý migration cùng app hcmus.
+from hcmus.api.models import ApiKey, ApiLog  # noqa: E402,F401,I100,I202

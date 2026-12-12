@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+.api-table { width: 100%; border-collapse: collapse; }
+.api-table th, .api-table td { padding: .5em; border: 1px solid #bbb; text-align: left; }
+.api-scroll { overflow-x: auto; margin: 1em 0; }
+.api-key { display: block; overflow-wrap: anywhere; padding: 1em; border: 1px solid #aaa; }
+.api-form { margin: 1em 0; }
+.api-form input, .api-form select { max-width: 100%; }
+</style>
+<p>Khóa dùng cho chương trình của bạn. Không chia sẻ khóa, đưa vào mã nguồn hay gửi kèm URL.</p>
+{% if api_off %}<p>API hiện đang tắt. Chỉ superuser xem được trang này.</p>{% endif %}
+{% if reason %}<p>{{ reason }}</p>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if full_key %}
+<section aria-label="Khóa vừa tạo">
+<p>Khóa đầy đủ chỉ hiện lần này. Hãy sao chép và cất ở nơi riêng trước khi rời trang.</p>
+<code class="api-key">{{ full_key }}</code>
+</section>
+{% endif %}
+{% if allowed %}
+<h2>Tạo khóa</h2>
+<form method="post" class="api-form">
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+<input type="hidden" name="action" value="create">
+{{ create_form.as_p() }}
+<button type="submit">Tạo khóa</button>
+</form>
+<h2>Khóa của bạn</h2>
+<div class="api-scroll"><table class="api-table">
+<thead><tr><th>Tên và prefix</th><th>Scope</th><th>Lớp giới hạn</th><th>Tạo lúc</th><th>Hết hạn</th>
+<th>Dùng lần cuối</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+<tbody>{% for key in keys %}<tr>
+<td>{{ key.name }}<br><code>{{ key.prefix }}</code></td>
+<td>{{ key.scopes|join(', ') }}</td>
+<td>{% for org in key.organizations.all() %}{{ org.slug }}{% if not loop.last %}, {% endif %}
+{% else %}Mọi lớp đang quản trị{% endfor %}</td>
+<td>{{ key.created_at }}</td><td>{{ key.expires_at }}</td><td>{{ key.last_used_at or 'Chưa dùng' }}</td>
+<td>{{ key.state }}</td>
+<td>{% if not key.revoked_at %}
+<form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+<input type="hidden" name="action" value="revoke"><input type="hidden" name="key_id" value="{{ key.pk }}">
+<button type="submit">Thu hồi</button></form>
+<details><summary>Gia hạn</summary><form method="post" class="api-form">
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+<input type="hidden" name="action" value="renew"><input type="hidden" name="key_id" value="{{ key.pk }}">
+{{ renew_form.as_p() }}<button type="submit">Gia hạn từ bây giờ</button>
+</form></details>
+{% endif %}</td></tr>{% else %}<tr><td colspan="8">Chưa có khóa.</td></tr>{% endfor %}</tbody>
+</table></div>
+<form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+<input type="hidden" name="action" value="revoke_all"><button type="submit">Thu hồi tất cả khóa</button></form>
+{% endif %}
+<h2>50 thao tác gần nhất</h2>
+<div class="api-scroll"><table class="api-table">
+<thead><tr><th>Thời điểm</th><th>Khóa</th><th>Thao tác</th><th>Kết quả</th><th>IP</th><th>Mã yêu cầu</th></tr></thead>
+<tbody>{% for log in logs %}<tr><td>{{ log.created_at }}</td><td>{{ log.key.prefix if log.key else '' }}</td>
+<td>{{ log.method }} {{ log.path }}<br>{{ log.summary }}</td><td>{{ log.status }}</td>
+<td>{{ log.ip or '' }}</td><td>{{ log.request_id }}</td></tr>
+{% else %}<tr><td colspan="6">Chưa có nhật ký.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

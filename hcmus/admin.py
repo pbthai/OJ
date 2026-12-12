@@ -935,3 +935,5 @@ class ContestAdmin(_ContestAdminGoc):
             })
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 from hcmus.doikhang import admin as _dk_admin  # noqa: E305,E402,F401,I100  admin Đấu trường
+
+from hcmus.api import admin as _api_admin  # noqa: E402,F401,I100,I202
