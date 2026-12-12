@@ -256,6 +256,8 @@
                     {% elif node.key.startswith('in') and not (request.user.is_authenticated and (request.user.is_staff or request.user.has_perm('hcmus.view_print_queue') or (request.profile and request.profile.current_contest))) %}
                     {# "pdc" = phòng dã chiến, chỉ người trực thi #}
                     {% elif node.key.startswith('pdc') and not (request.user.is_authenticated and request.user.has_perm('hcmus.use_war_room')) %}
+                    {# "dk" = đấu trường đối kháng, chỉ người vào được ít nhất một đấu trường (nhóm tự đồng bộ) #}
+                    {% elif node.key.startswith('dk') and not (request.user.is_authenticated and request.user.has_perm('hcmus.use_doikhang')) %}
                     {% else %}
                     <li>
                         <a href="{{ node.path }}" class="nav-{{ node.key }}{% if node.key in nav_tab %} active{% endif %}">

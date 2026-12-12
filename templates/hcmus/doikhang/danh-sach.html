@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{# Danh sách đấu trường người này vào được (hcmus/doikhang/views.py:arena_list). Chỉ có
+   một thì view chuyển thẳng vào, nên trang này chỉ hiện khi có từ hai đấu trường, hoặc
+   khi chưa được thêm vào đấu trường nào. #}
+{% block media %}
+    {% include "hcmus/doikhang/styles.html" %}
+{% endblock %}
+
+{% block body %}
+<div class="dk">
+    {% if records %}
+        <div class="dk-arena-list">
+            {% for arena_record in records %}
+                <a class="dk-arena-card{% if not arena_record.is_open %} dk-arena-card-closed{% endif %}" href="{{ url('hcmus_dk_dau_truong', arena_record.slug) }}">
+                    <div class="dk-arena-name">{{ arena_record.name }}</div>
+                    <div class="dk-hint">{% if arena_record.is_open %}đang mở{% else %}đang đóng, chỉ xem lại{% endif %}</div>
+                </a>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="dk-alert">Em chưa được thêm vào đấu trường nào. Nếu lớp em đang dùng đấu
+            trường, báo giảng viên thêm tài khoản của em.</div>
+    {% endif %}
+</div>
+{% endblock %}

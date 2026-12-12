@@ -1,0 +1,2176 @@
+{% raw %}
+<!-- viewer.html: SINH TU DONG tu tranhmo/giao-dien bang ghep.py. Dung sua tay. nguon 569af7f58970 -->
+<style>
+/*
+ * Kieu hien thi dung chung cho viewer nhung va trang dung rieng.
+ * Moi bo chon nam duoi .dk-viewer de khong anh huong trang chu.
+ * Nut can !important vi CSS site dat button { color: white !important }.
+ * Mau theo ben A/B; bo cuc hep theo be rong phan tu goc.
+ * Sua tep nay roi chay ghep.py; khong sua tay hai tep HTML sinh ra.
+ */
+/* Nen va dieu khien. */
+.dk-viewer, .dk-viewer * {
+  box-sizing: border-box;
+}
+
+.dk-viewer {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  background: #f5f6f8;
+  color: #1f2933;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid #e4e8ed;
+  border-radius: 12px;
+}
+
+.dk-viewer [hidden] {
+  display: none !important;
+}
+
+.dk-viewer :focus-visible {
+  outline: 3px solid #89afe4;
+  outline-offset: 3px;
+}
+
+.dk-viewer .dk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 12px;
+  color: #384b60 !important;
+  background: #fff;
+  border: 1px solid #dce2e8;
+  border-radius: 6px;
+  box-shadow: none;
+  text-shadow: none;
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none !important;
+  cursor: pointer;
+  vertical-align: middle;
+  white-space: nowrap;
+  transition: background-color .12s;
+}
+
+.dk-viewer .dk-btn:hover {
+  background: #edf2f8;
+  color: #163d6c !important;
+  border-color: #b9c9dc;
+}
+
+.dk-viewer .dk-btn:active {
+  background: #dce9f8;
+  color: #163d6c !important;
+  box-shadow: none;
+}
+
+.dk-viewer .dk-btn:focus-visible {
+  background: #edf2f8;
+  color: #163d6c !important;
+  outline: 3px solid #89afe4;
+  outline-offset: 2px;
+}
+
+.dk-viewer .dk-btn:disabled {
+  background: #edf0f3;
+  color: #7e8b99 !important;
+  border-color: #e1e6eb;
+  cursor: default;
+  opacity: .48;
+  box-shadow: none;
+}
+
+.dk-viewer .dk-primary {
+  color: #fff !important;
+  background: #1f6fd1;
+  border-color: #1f6fd1;
+  min-width: 64px;
+}
+
+.dk-viewer .dk-primary:hover, .dk-viewer .dk-primary:active, .dk-viewer .dk-primary:focus-visible {
+  background: #185bb0;
+  color: #fff !important;
+  border-color: #185bb0;
+}
+
+/* Dau trang. */
+.dk-viewer .dk-scoreboard {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(140px,1.15fr) minmax(0,1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 8px 0 24px;
+}
+
+.dk-viewer .dk-team {
+  position: relative;
+  min-width: 0;
+  border-left: 4px solid #1f6fd1;
+  padding: 4px 12px;
+}
+
+.dk-viewer .dk-team-1 {
+  border-left: 0;
+  border-right: 4px solid #d9730d;
+  text-align: right;
+}
+
+.dk-viewer .dk-eyebrow {
+  color: #616e7c;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.dk-viewer .dk-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+  font-size: 19px;
+}
+
+.dk-viewer .dk-you {
+  display: inline-block;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #e4eefc;
+  color: #19599e;
+  margin-top: 4px;
+}
+
+.dk-viewer .dk-team-1 .dk-you {
+  background: #fcebd9;
+  color: #97500a;
+}
+
+.dk-viewer .dk-match {
+  text-align: center;
+  min-width: 0;
+}
+
+.dk-viewer .dk-match-score {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+
+.dk-viewer .dk-muted {
+  font-size: 12px;
+  color: #616e7c;
+}
+
+.dk-viewer .dk-warning {
+  background: #fff6da;
+  color: #795819;
+  border: 1px solid #efdfad;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+.dk-viewer .dk-notices {
+  font-size: 12px;
+  color: #616e7c;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.dk-viewer .dk-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid #dce2e8;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+}
+
+.dk-viewer .dk-tab {
+  border: 0;
+  background: transparent;
+  padding: 8px 16px;
+}
+
+.dk-viewer .dk-tab[aria-selected="true"] {
+  background: #e4eefc;
+  color: #19599e !important;
+  font-weight: 650;
+}
+
+/* Ban co. */
+.dk-viewer .dk-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.dk-viewer .dk-board-column {
+  min-width: 0;
+  position: sticky;
+  top: 72px;
+}
+
+.dk-viewer .dk-surface {
+  position: relative;
+  background: #fff;
+  border: 1px solid #e1e6eb;
+  border-radius: 8px;
+  padding: 8px 0 12px;
+  text-align: center;
+}
+
+.dk-viewer .dk-canvas {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  touch-action: pan-y;
+}
+
+.dk-viewer .dk-board-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 8px;
+  margin-bottom: 4px;
+  color: #435465;
+  font-size: 12px;
+  text-align: left;
+}
+
+.dk-viewer .dk-status-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dk-viewer .dk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 12px 4px;
+  font-size: 11px;
+  color: #616e7c;
+}
+
+.dk-viewer .dk-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dk-viewer .dk-legend-item svg {
+  width: 15px;
+  height: 15px;
+  color: #53667b;
+}
+
+.dk-viewer .dk-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #fff1bb;
+  border: 1px solid #c8b263;
+}
+
+/* Bang thong tin. */
+.dk-viewer .dk-info {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dk-viewer .dk-card {
+  padding: 16px;
+  border: 1px solid #e1e6eb;
+  border-radius: 8px;
+  background: #fff;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dk-viewer .dk-heading {
+  font-weight: 650;
+  font-size: 12px;
+  color: #526273;
+  margin-bottom: 12px;
+}
+
+.dk-viewer .dk-turn-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.dk-viewer .dk-turn {
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.dk-viewer .dk-controls {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+
+.dk-viewer .dk-controls .dk-btn {
+  flex: 1;
+  padding: 8px;
+}
+
+.dk-viewer .dk-range {
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin: 12px 0 8px;
+  padding: 0;
+  accent-color: #1f6fd1;
+  cursor: pointer;
+}
+
+.dk-viewer .dk-speeds {
+  display: flex;
+  gap: 0;
+}
+
+.dk-viewer .dk-speeds .dk-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px;
+  font-size: 12px;
+  border-radius: 0;
+}
+
+.dk-viewer .dk-speeds .dk-btn + .dk-btn {
+  border-left: 0;
+}
+
+.dk-viewer .dk-speeds .dk-btn:first-child {
+  border-radius: 5px 0 0 5px;
+}
+
+.dk-viewer .dk-speeds .dk-btn:last-child {
+  border-radius: 0 5px 5px 0;
+}
+
+.dk-viewer .dk-speeds .dk-btn[aria-pressed="true"] {
+  background: #e4eefc;
+  color: #19599e !important;
+  font-weight: 650;
+}
+
+.dk-viewer .dk-score-pair {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: 12px;
+}
+
+.dk-viewer .dk-score-side {
+  padding: 10px 12px;
+  background: #f2f7fe;
+  border-radius: 6px;
+}
+
+.dk-viewer .dk-score-side.dk-side-1 {
+  background: #fff6ec;
+}
+
+.dk-viewer .dk-side-0 {
+  color: #1f6fd1;
+}
+
+.dk-viewer .dk-side-1 {
+  color: #b55b06;
+}
+
+.dk-viewer .dk-score-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dk-viewer .dk-team-name {
+  color: #616e7c;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dk-viewer .dk-score-number {
+  font-size: 32px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.dk-viewer .dk-carry {
+  font-size: 12px;
+  margin-top: 8px;
+  color: #435465;
+}
+
+.dk-viewer .dk-resources {
+  border-top: 1px solid #edf0f3;
+  padding-top: 10px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #616e7c;
+}
+
+.dk-viewer .dk-event {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 0;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+.dk-viewer .dk-event:hover {
+  background: #f4f7fa;
+}
+
+.dk-viewer .dk-dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: 0 0 6px;
+}
+
+.dk-viewer .dk-chart {
+  display: block;
+  width: 100%;
+  height: 90px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.dk-viewer .dk-unit-group {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.dk-viewer .dk-unit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 0;
+  min-height: 36px;
+  border-bottom: 1px solid #edf0f3;
+  border-radius: 4px;
+}
+
+.dk-viewer .dk-unit:hover {
+  background: #f5f8fc;
+}
+
+.dk-viewer .dk-unit-icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  background: #e4eefc;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dk-viewer .dk-unit-icon.dk-side-1 {
+  background: #fcebd9;
+}
+
+.dk-viewer .dk-unit-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.dk-viewer .dk-unit-words {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.dk-viewer .dk-unit-name {
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.dk-viewer .dk-chip {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 2px 5px;
+  color: #526273;
+  background: #edf0f3;
+  font-size: 10px;
+}
+
+.dk-viewer .dk-result-score {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.dk-viewer .dk-winner {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.dk-viewer .dk-fault {
+  color: #9f4c1c;
+  background: #fff3e8;
+  padding: 8px;
+  margin-top: 8px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.dk-viewer .dk-detail {
+  font-size: 12px;
+  margin: 8px 0;
+  white-space: pre-wrap;
+}
+
+.dk-viewer .dk-time {
+  margin-top: 12px;
+}
+
+.dk-viewer .dk-empty {
+  text-align: center;
+  padding: 40px 16px;
+  color: #616e7c;
+}
+
+.dk-viewer .dk-tooltip {
+  position: absolute;
+  z-index: 5;
+  max-width: min(280px, calc(100% - 16px));
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #243547;
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+  box-shadow: 0 2px 8px #0002;
+}
+
+/* Tong ket. */
+.dk-viewer .dk-summary-row {
+  display: grid;
+  grid-template-columns: .4fr 1fr 1fr 1.3fr 1.6fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf0f3;
+  font-size: 13px;
+}
+
+.dk-viewer .dk-summary-row .dk-heading {
+  margin: 0;
+}
+
+.dk-viewer .dk-summary-total {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.dk-viewer .dk-conclusion {
+  margin-top: 24px;
+  font-size: 26px;
+  font-weight: 650;
+}
+
+/* Man hep. */
+.dk-viewer.dk-hep {
+  padding: 12px;
+}
+
+.dk-viewer.dk-hep .dk-layout {
+  grid-template-columns: minmax(0,1fr);
+}
+
+.dk-viewer.dk-hep .dk-board-column {
+  position: static;
+}
+
+.dk-viewer.dk-hep .dk-scoreboard {
+  gap: 8px;
+  grid-template-columns: minmax(0,1fr) minmax(92px,1fr) minmax(0,1fr);
+}
+
+.dk-viewer.dk-hep .dk-name {
+  font-size: 14px;
+}
+
+.dk-viewer.dk-hep .dk-team {
+  padding: 4px 7px;
+}
+
+.dk-viewer.dk-hep .dk-match-score {
+  font-size: 28px;
+}
+
+.dk-viewer.dk-hep .dk-match .dk-muted {
+  font-size: 10px;
+}
+
+.dk-viewer.dk-hep .dk-card {
+  padding: 12px;
+}
+
+.dk-viewer.dk-hep .dk-summary-row {
+  gap: 6px;
+  font-size: 11px;
+  grid-template-columns: .4fr 1fr 1fr 1.1fr 1.2fr;
+}
+
+/* Bo cuc don vi theo be rong the. */
+.dk-viewer .dk-unit-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.dk-viewer .dk-units-wide .dk-unit-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.dk-viewer .dk-unit-side {
+  min-width: 0;
+}
+
+.dk-viewer .dk-unit-words .dk-muted {
+  font-size: 11px;
+}
+
+.dk-viewer .dk-unit .dk-chip {
+  padding: 1px 3px;
+  font-size: 9px;
+}
+
+.dk-viewer .dk-unnamed {
+  color: #7b8794;
+}
+
+/* Bang tong ket. */
+.dk-viewer .dk-summary-result {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.dk-viewer .dk-totals {
+  margin-top: 20px;
+}
+
+.dk-viewer .dk-totals-row {
+  display: grid;
+  grid-template-columns: minmax(64px, .6fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #edf0f3;
+}
+
+/* Ten va so cung truc giua; dai mau nam tren moi cot. */
+.dk-viewer .dk-totals .dk-team {
+  align-self: stretch;
+  text-align: center;
+  border-left: 0;
+  border-right: 0;
+  border-top: 4px solid #1f6fd1;
+  padding: 8px 4px 4px;
+}
+
+.dk-viewer .dk-totals .dk-team-1 {
+  border-top-color: #d9730d;
+}
+
+.dk-viewer .dk-total-number {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+/* Thu gon khi o ban co duoi 24px. */
+.dk-viewer.dk-tiny {
+  padding: 8px;
+}
+
+.dk-viewer.dk-tiny .dk-surface {
+  padding: 4px;
+}
+
+</style>
+<script>
+/*
+ * Giao dien phat lai tran dau Tranh mo tu nhat ky JSONL.
+ * Dung chung cho trang cham bai va trang mo tep tai may.
+ *
+ * API cong khai:
+ * DKViewer.mount(phanTuGoc, {url|text, mySide}) tra ve {destroy}.
+ * url tai nhat ky cung nguon; text nhan noi dung JSONL da doc.
+ * mySide la 0, 1 hoac null, dung de gan nhan nguoi xem.
+ * destroy huy listener, chuyen dong va noi dung cua viewer.
+ * DKViewer._parse(text) la ham thuan dung cho kiem thu bo doc.
+ *
+ * Nguon khuon du lieu: tranhmo/HOP-DONG.md muc 6.
+ * Hop dong nhung giao dien: tranhmo/HOP-DONG.md muc 9.
+ * JavaScript ES2017, khong thu vien, khong tai gi tu ngoai.
+ * Cam chen HTML truc tiep; dung cac ham tao DOM.
+ * Moi chuoi tu nhat ky vao trang bang textContent.
+ * Chu tren ban co duoc ve bang fillText cua canvas.
+ * Nap tep khong cham DOM; moi viewer co vong doi rieng.
+ * Mau xanh/cam theo ben A/B, khong theo phe cua tung van.
+ *
+ * sua tep nay roi chay ghep.py; khong sua tay viewer.html hay xem_tran.html
+ */
+(function (globalScope) {
+  'use strict';
+  if (globalScope.DKViewer && globalScope.DKViewer.__version) {
+    return;
+  }
+  // Doc nhat ky.
+  // Kiem tra so huu han, khong nhan NaN hay Infinity.
+  function isNumber(x) {
+    return typeof x === 'number' && isFinite(x);
+  }
+  // Kiem tra so nguyen.
+  function isInteger(x) {
+    return isNumber(x) && Math.floor(x) === x;
+  }
+  // Chi nhan doi tuong JSON, khong nhan mang hay null.
+  function obj(x) {
+    return x !== null && typeof x === 'object' && !Array.isArray(x);
+  }
+  // Kiem tra n phan tu dau cua mang.
+  function hasAtLeast(x, n, f) {
+    return Array.isArray(x) && x.length >= n && x.slice(0, n).every(f || isNumber);
+  }
+  // Kiem tra danh sach cac bo so.
+  function isTupleList(x, n) {
+    return Array.isArray(x) && x.every(function (v) {
+      return hasAtLeast(v, n);
+    });
+  }
+  // Cat moi bo ve dung so truong trong hop dong.
+  function trimTuples(x, n) {
+    return x.map(function (v) {
+      return v.slice(0, n);
+    });
+  }
+  // Kiem tra chuoi.
+  function isString(x) {
+    return typeof x === 'string';
+  }
+  // Kiem khuon, cat truong thua va chuan hoa bon loai su kien.
+  function parseEvent(s) {
+    if (!Array.isArray(s) || !isString(s[0])) {
+      return null;
+    }
+    var sizes = { mine: 2, swap: 3, deposit: 3 };
+    var n = Object.prototype.hasOwnProperty.call(sizes, s[0]) ? sizes[s[0]] : 0;
+    if (n && s.length >= n && s.slice(1, n).every(isNumber)) {
+      return s.slice(0, n);
+    }
+    if (s[0] === 'yield' && s.length >= 8 && s.slice(1, 5).every(isNumber) && [true, false, 0, 1]
+      .indexOf(s[5]) >= 0 && [true, false, 0, 1]
+        .indexOf(s[6]) >= 0 && ['a', 'b', 'none'].indexOf(s[7]) >= 0) {
+      return s.slice(0, 5).concat([!!s[5], !!s[6], s[7]]);
+    }
+    return null;
+  }
+  // Chi nhan hai cach gan phe cho hai ben khac nhau.
+  function validMapping(a) {
+    return Array.isArray(a) && a.length === 2 && (a[0] === 0 && a[1] === 1 || a[0] === 1 && a[1] === 0);
+  }
+  // In dau hoi khi so bi thieu hoac khong hop le.
+  function numberText(n) {
+    return isNumber(n) ? String(n) : '?';
+  }
+  // Dinh dang so giay, chap nhan du lieu thoi gian bi thieu.
+  function seconds(n) {
+    return isNumber(n) ? n.toFixed(3).replace('.', ',') : '?';
+  }
+  // Doc hai luot: gom dau hop le de biet so_luot va so don vi, roi kiem tung dong.
+  function parseLog(text) {
+    var k = { series: null, games: [], result: null, complete: false, skippedLines: 0, warnings: [] };
+    var rows = [], gamesById = Object.create(null), startsById = Object.create(null);
+    // Dem dong bi bo qua.
+    function skipRow() {
+      k.skippedLines++;
+    }
+    // Lay hoac tao van theo chi so.
+    function game(v) {
+      if (!gamesById[v]) {
+        gamesById[v] = { game: v, start: null, turns: [], end: null };
+      }
+      return gamesById[v];
+    }
+    // Chuan hoa dong mo dau, tra null neu sai khuon.
+    function start(r) {
+      if (!isInteger(r.game) || r.game < 0 || !Array.isArray(r.cells) || !r.cells.every(isString) ||
+        !isTupleList(r.mines, 3) ||
+        !hasAtLeast(r.bases, 2, function (a) {
+          return hasAtLeast(a, 2);
+        }) || !isTupleList(r.units, 3) || !r.units.every(function (u) {
+          return [0, 1].indexOf(u[1]) >= 0 && [0, 1].indexOf(u[2]) >= 0;
+        })) {
+        return null;
+      }
+      return {
+        teamBySide: validMapping(r.teamBySide) ? r.teamBySide.slice() : [0, 1],
+        teamNames: hasAtLeast(r.teamNames, 2, isString) ? r.teamNames.slice(0, 2) : ['', ''],
+        width: isNumber(r.width) && r.width > 0 ? r.width : 15,
+        height: isNumber(r.height) && r.height > 0 ? r.height : 15,
+        numTurns: isNumber(r.numTurns) && r.numTurns > 0 ? r.numTurns : 200,
+        cells: r.cells.slice(),
+        mines: trimTuples(r.mines, 3),
+        bases: trimTuples(r.bases.slice(0, 2), 2),
+        units: trimTuples(r.units, 3)
+      };
+    }
+    (typeof text === 'string' ? text : '').replace(/^\uFEFF/, '').split('\n').forEach(function (line) {
+      if (!line.trim()) {
+        return;
+      }
+      var r;
+      try {
+        r = JSON.parse(line);
+      } catch (e) {
+        skipRow();
+        return;
+      }
+      if (!obj(r) || !isString(r.kind)) {
+        skipRow();
+        return;
+      }
+      rows.push(r);
+      if (r.kind === 'start' && isInteger(r.game) && r.game >= 0 && !startsById[r.game]) {
+        var d = start(r);
+        if (d) {
+          startsById[r.game] = d;
+        }
+      }
+    });
+    var seen = Object.create(null);
+    rows.forEach(function (r) {
+      var v, d;
+      if (r.kind === 'series') {
+        if (k.series) {
+          skipRow();
+          return;
+        }
+        k.series = {
+          version: isString(r.version) ? r.version : null,
+          mapIndex: isNumber(r.mapIndex) ? r.mapIndex : null,
+          mapName: isString(r.mapName) ? r.mapName : null,
+          numGames: isNumber(r.numGames) ? r.numGames : null,
+          sideNames: [0, 1].map(function (i) {
+            return Array.isArray(r.sideNames) && isString(r.sideNames[i]) ? r.sideNames[i] : null;
+          })
+        };
+      } else {
+        if (r.kind === 'result') {
+          if (k.result || !hasAtLeast(r.wins, 2) || !hasAtLeast(r.gold, 2) || [-1, 0, 1].indexOf(r.winningTeam) < 0) {
+            skipRow();
+            return;
+          }
+          k.result = { wins: r.wins.slice(0, 2), gold: r.gold.slice(0, 2), winningTeam: r.winningTeam }
+            ;
+        } else {
+          if (['start', 'turn', 'end'].indexOf(r.kind) >= 0 && isInteger(r.game) && r.game >= 0) {
+            if (r.kind === 'start') {
+              d = start(r);
+              if (!d || gamesById[r.game] && gamesById[r.game].start) {
+                skipRow();
+                return;
+              }
+              game(r.game).start = d;
+              if (!validMapping(r.teamBySide)) {
+                k.warnings.push('Ván ' + (r.game + 1) + ': bên của phe không hợp lệ, dùng [0,1].');
+              }
+            } else {
+              if (r.kind === 'turn') {
+                d = startsById[r.game];
+                var key = r.game + ':' + r.turn;
+                if (!isInteger(r.turn) || r.turn < -1 || r.turn >= (d ? d.numTurns : 200) || !hasAtLeast(r.score, 2) ||
+                  !isTupleList(r.units, 3) || r.units.length !== (d ? d.units.length : 8) || seen[key]) {
+                  skipRow();
+                  return;
+                }
+                seen[key] = true;
+                game(r.game).turns.push({
+                  turn: r.turn,
+                  score: r.score.slice(0, 2),
+                  units: trimTuples(r.units, 3),
+                  reserve: Array.isArray(r.reserve) ? r.reserve.filter(isNumber) : [],
+                  events: Array.isArray(r.events) ? r.events.map(parseEvent).filter(function (s) {
+                    return s !== null;
+                  }) : []
+                });
+              } else {
+                if (!hasAtLeast(r.score, 2) || [-1, 0, 1]
+                  .indexOf(r.winner) < 0 || !isString(r.reason) || gamesById[r.game] && gamesById[r.game].end) {
+                  skipRow();
+                  return;
+                }
+                var pl = r.violation;
+                if (pl !== undefined && pl !== null && (!obj(pl) || !isNumber(pl.side) || !isString(pl.error))) {
+                  skipRow();
+                  return;
+                }
+                game(r.game).end = {
+                  score: r.score.slice(0, 2),
+                  winner: r.winner,
+                  reason: r.reason,
+                  violation: obj(pl) && isNumber(pl.side) && isString(pl.error) ? 
+                    { side: pl.side, error: pl.error, detail: isString(pl.detail) ? pl.detail : '' } : null,
+                  time: hasAtLeast(r.time, 2) ? r.time.slice(0, 2) : null
+                };
+              }
+            }
+          } else {
+            skipRow();
+          }
+        }
+      }
+    });
+    k.games = Object.keys(gamesById).map(function (i) {
+      return gamesById[i];
+    }).sort(function (a, b) {
+      return a.game - b.game;
+    });
+    k.games.forEach(function (v) {
+      v.turns.sort(function (a, b) {
+        return a.turn - b.turn;
+      });
+      if (!v.end) {
+        k.warnings.push('Ván ' + (v.game + 1) + ' không có dòng kết thúc.');
+      }
+    });
+    k.complete = !!k.result && k.games.length > 0 && k.games.every(function (v) {
+      return !!v.end;
+    });
+    if (k.skippedLines) {
+      k.warnings.push('Bỏ qua ' + k.skippedLines + ' dòng không đọc được.');
+    }
+    if (k.series && k.series.version && !/^2\./.test(k.series.version)) {
+      k.warnings.push('Nhật ký phiên bản ' + k.series.version +
+        ', giao diện viết cho 2.0, có thể hiển thị thiếu.');
+    }
+    if (!k.result) {
+      k.warnings.push('Thiếu dòng kết quả loạt.');
+    }
+    return k;
+  }
+  var canvasFont = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, ' +
+    '"Helvetica Neue", Arial, "Noto Sans", sans-serif';
+  // Vong doi cua cac viewer doc lap.
+  var instances = [], active = null;
+  var colors = ['#1f6fd1', '#d9730d'], pales = ['#e4eefc', '#fcebd9'];
+  var types = ['Thợ đào', 'Người chặn'];
+  var faults = {
+    initialization: 'Khởi tạo đội lỗi',
+    unexpectedExit: 'Chương trình dừng đột ngột',
+    timeout: 'Quá thời gian',
+    exception: 'Ném ngoại lệ',
+    protocol: 'Lỗi giao tiếp'
+  };
+  var paths = {
+    first: 'M6 4v16M19 5l-9 7 9 7z',
+    prev: 'M16 5l-9 7 9 7z',
+    play: 'M8 4l12 8-12 8z',
+    pause: 'M7 4v16M17 4v16',
+    next: 'M8 5l9 7-9 7z',
+    last: 'M18 4v16M5 5l9 7-9 7z',
+    miner: 'M6 19L17 5M4 8Q12 1 21 11M5 8l4 1',
+    blocker: 'M12 3l7 2v6c0 5-3 8-7 9c-4-1-7-4-7-9V5z'
+  };
+  // Quan ly trang thai, dung DOM, phat lai, ve, phim tat va vong doi cua mot viewer.
+  function mount(root, options) {
+    options = options || {};
+    instances.slice().forEach(function (i) {
+      if (i.root === root) {
+        i.destroy();
+      }
+    });
+    var document = root.ownerDocument, win = document.defaultView || globalScope;
+    var dead = false, listeners = [], viewListeners = [], hoverListeners = [], observer, frame = 0, data,
+      selected = 0, index = 0;
+    var playing = false, speed = 1, lastTick = 0, from = null, motionStart = 0, duration = 150, hover = [];
+    var board, canvas, ctx, tooltip, boardStatus, controls, range, turnLabel, playButton, scores, events,
+      units, chart, marker, panel;
+    var cell = 30, margin = 22, boardWidth = 0, boardHeight = 0, tabs = [];
+    // Dung DOM.
+    // Tao phan tu va gan noi dung bang textContent.
+    function el(tag, cls, text, parent) {
+      var e = document.createElement(tag);
+      if (cls) {
+        e.className = cls;
+      }
+      if (text !== undefined && text !== null) {
+        e.textContent = text;
+      }
+      if (parent) {
+        parent.appendChild(e);
+      }
+      return e;
+    }
+    // Tao phan tu trong namespace SVG.
+    function svg(tag, attrs, parent) {
+      var e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      Object.keys(attrs || {}).forEach(function (k) {
+        e.setAttribute(k, attrs[k]);
+      });
+      if (parent) {
+        parent.appendChild(e);
+      }
+      return e;
+    }
+    function icon(name, parent) {
+      var s = svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, parent);
+      svg('path', {
+        d: paths[name],
+        fill: 'none',
+        stroke: 'currentColor',
+        'stroke-width': 1.8,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round'
+      }, s);
+      return s;
+    }
+    // Luu listener theo vong doi de go khi doi the hoac huy viewer.
+    function on(target, event, fn, local) {
+      target.addEventListener(event, fn);
+      (local === 'hover' ? hoverListeners : local ? viewListeners : listeners).push([target, event, fn]);
+    }
+    function clearListeners(list) {
+      list.splice(0).forEach(function (a) {
+        a[0].removeEventListener(a[1], a[2]);
+      });
+    }
+    function button(label, parent, fn, glyph) {
+      var b = el('button', 'dk-btn', glyph ? null : label, parent);
+      b.type = 'button';
+      b.title = label;
+      b.setAttribute('aria-label', label);
+      if (glyph) {
+        icon(glyph, b);
+      }
+      on(b, 'click', fn, true);
+      return b;
+    }
+    function card(title, parent) {
+      var c = el('section', 'dk-card', null, parent);
+      el('div', 'dk-heading', title, c);
+      return c;
+    }
+    // Lay van ung voi the dang chon.
+    function current() {
+      return data && data.games[selected];
+    }
+    // Lay trang thai tai vi tri phat lai hien tai.
+    function state() {
+      var v = current();
+      return v && v.turns[index];
+    }
+    // Doi phe sang ben, co gia tri du phong.
+    // Lay anh xa phe sang ben, dung mac dinh khi thieu dau van.
+    function mapping(v) {
+      var a = v.start && v.start.teamBySide;
+      return a && (a[0] === 0 && a[1] === 1 || a[0] === 1 && a[1] === 0) ? a : [0, 1];
+    }
+    // Tim phe do ben b dieu khien trong van.
+    // Tim phe ma mot ben dieu khien trong van.
+    function side(v, b) {
+      return mapping(v).indexOf(b);
+    }
+    // Lay ten hien thi cua ben trong loat.
+    function name(b) {
+      return data.series && data.series.sideNames[b] || 'Bên ' + (b === 0 ? 'A' : 'B');
+    }
+    // Nhan ben A hoac B.
+    function label(b) {
+      return 'Bên ' + (b === 0 ? 'A' : 'B');
+    }
+    // Tim dinh nghia don vi theo ma trong dau van.
+    function unitDef(id) {
+      var v = current();
+      return v && v.start && v.start.units.find(function (u) {
+        return u[0] === id;
+      });
+    }
+    // Doi ma don vi thanh vi tri trong mang trang thai.
+    function unitIndex(id) {
+      var v = current();
+      return v && v.start ? v.start.units.findIndex(function (u) {
+        return u[0] === id;
+      }) : id;
+    }
+    // Lay trang thai don vi theo ma, khong coi ma la chi so mang.
+    function unitState(s, id) {
+      return s && s.units[unitIndex(id)];
+    }
+    function unitName(id) {
+      var u = unitDef(id);
+      return (u ? types[u[2]] : 'Đơn vị') + ' #' + id;
+    }
+    // Tim ben dieu khien don vi theo ma.
+    // Doi phe cua don vi thanh ben de chon mau.
+    function unitTeam(id) {
+      var u = unitDef(id);
+      return u ? mapping(current())[u[1]] : 0;
+    }
+    // Cong mang so hoac mot cot cua mang cac bo.
+    function total(a, i) {
+      return a.reduce(function (n, x) {
+        return n + (i === undefined ? x : x[i]);
+      }, 0);
+    }
+    // Dien dat ben thang van hoac trang thai chua ket thuc.
+    function result(v) {
+      return !v.end ? 'Chưa kết thúc' : v.end.winner === -1 ? 'Hòa' : name(mapping(v)[v.end.winner]) +
+        ' thắng';
+    }
+    // Dien dat ly do ket thuc va loi pham luat neu co.
+    function reason(v, short) {
+      if (!v.end) {
+        return 'Ván chưa kết thúc trong nhật ký.';
+      }
+      var p = v.end.violation;
+      if (p) {
+        return label(mapping(v)[p.side]) + ' phạm luật: ' + (Object.prototype.hasOwnProperty.call(faults,
+          p.error) ? faults[p.error] : p.error);
+      }
+      return v.end.reason === 'turnLimit' ? short ? 'Hết lượt' : 'Hết ' + (v.start ? v.start.numTurns : 200) +
+        ' lượt.' : v.end.reason;
+    }
+    // Lay ket qua loat hoac cong tam cac van da ket thuc theo ben.
+    function aggregate() {
+      if (data.result) {
+        return data.result;
+      }
+      var a = { wins: [0, 0], gold: [0, 0], winningTeam: -1 };
+      data.games.forEach(function (v) {
+        if (v.end) {
+          [0, 1].forEach(function (b) {
+            a.gold[b] += v.end.score[side(v, b)] || 0;
+          });
+          if (v.end.winner >= 0) {
+            a.wins[mapping(v)[v.end.winner]]++;
+          }
+        }
+      });
+      var diff = a.wins[0] - a.wins[1] || a.gold[0] - a.gold[1];
+      a.winningTeam = diff > 0 ? 0 : diff < 0 ? 1 : -1;
+      return a;
+    }
+    // Dung phat va chuyen dong, huy khung hinh dang cho.
+    function stop() {
+      playing = false;
+      if (frame) {
+        win.cancelAnimationFrame(frame);
+      }
+      frame = 0;
+      from = null;
+      updatePlay();
+    }
+    function updatePlay() {
+      if (!playButton) {
+        return;
+      }
+      playButton.textContent = '';
+      icon(playing ? 'pause' : 'play', playButton);
+      var s = (playing ? 'Dừng' : 'Phát') + ' (Space)';
+      playButton.title = s;
+      playButton.setAttribute('aria-label', s);
+    }
+    // Chi hen ve khi chua co khung hinh cho.
+    // Chi hen mot khung hinh khi can ve hoac phat tiep.
+    function request() {
+      if (!frame && !dead) {
+        frame = win.requestAnimationFrame(tick);
+      }
+    }
+    // Tien luot va noi suy trong khung hinh dang phat.
+    // Tien luot theo toc do va tiep tuc ve khi con chuyen dong.
+    function tick(t) {
+      frame = 0;
+      if (dead) {
+        return;
+      }
+      if (playing && t - lastTick >= 250 / speed) {
+        if (index >= current().turn.length - 1) {
+          stop();
+          draw(t);
+          return;
+        }
+        lastTick = t;
+        jump(index + 1, true, t);
+      }
+      draw(t);
+      if (playing || from && t - motionStart < duration) {
+        request();
+      }
+      else {
+        from = null;
+      }
+    }
+    function toggle() {
+      var v = current();
+      if (!v || !v.turns.length) {
+        return;
+      }
+      if (playing) {
+        stop();
+        draw();
+        return;
+      }
+      if (index >= v.turns.length - 1) {
+        jump(0, false);
+      }
+      playing = true;
+      lastTick = win.performance.now();
+      updatePlay();
+      request();
+    }
+    // Doi chi so trang thai, chi noi suy khi buoc mot luot.
+    // Doi vi tri phat lai va noi suy neu chi buoc sang luot ke.
+    function jump(n, animate, now) {
+      var v = current();
+      if (!v || !v.turns.length) {
+        return;
+      }
+      n = Math.max(0, Math.min(v.turns.length - 1, n));
+      from = animate && Math.abs(n - index) === 1 ? state() : null;
+      motionStart = now === undefined ? win.performance.now() : now;
+      duration = playing ? 150 / speed : 150;
+      index = n;
+      update();
+      draw(motionStart);
+      if (from) {
+        request();
+      }
+    }
+    // Dung phat truoc khi nhay theo thao tac nguoi xem.
+    // Dung phat truoc khi nguoi xem chuyen toi luot duoc chon.
+    function seek(n, animate) {
+      stop();
+      jump(n, animate);
+    }
+    // Dung the ket qua van, doi diem va phe thang sang ben A/B.
+    function resultCard(v, parent) {
+      var c = card('Kết quả ván ' + (v.game + 1), parent);
+      if (!v.end) {
+        el('div', 'dk-muted', reason(v), c);
+        return;
+      }
+      var end = v.end;
+      el('div', 'dk-result-score', name(0) + '  ' + end.score[side(v, 0)] + ' – ' + end.score[side(v, 1)] +
+        '  ' + name(1), c);
+      el('strong', 'dk-winner', result(v), c);
+      el('div', end.violation ? 'dk-fault' : 'dk-muted', reason(v), c);
+      if (end.violation) {
+        el('div', 'dk-detail', 'Chi tiết: ' + end.violation.detail, c);
+        el('div', 'dk-muted', v.turns.length ? 'Ván dừng ở lượt ' + (v.turns[v.turns.length - 1].turn + 1) +
+          '.' : 'Ván dừng ngay lúc khởi tạo.', c);
+      }
+      var times = end.time || [];
+      el('div', 'dk-muted dk-time', 'Thời gian trả lời: A ' + seconds(times[side(v, 0)]) + ' giây · B ' +
+        seconds(times[side(v, 1)]) + ' giây', c);
+    }
+    function winnerDot(v, parent) {
+      if (!v.end || v.end.winner < 0) {
+        return;
+      }
+      var dot = el('span', 'dk-dot', '', parent);
+      dot.style.backgroundColor = colors[mapping(v)[v.end.winner]];
+      dot.setAttribute('aria-hidden', 'true');
+    }
+    // Dung bang tung van va so sanh tong vang, van thang theo ben.
+    function summary() {
+      var c = card('Tổng kết loạt đấu', panel), table = el('div', 'dk-summary-table', null, c);
+      table.setAttribute('role', 'table');
+      // Dung mot hang ket qua van voi cac vai tro bang.
+      function row(values, heading, v) {
+        var r = el('div', 'dk-summary-row', null, table);
+        r.setAttribute('role', 'row');
+        values.forEach(function (x, i) {
+          var e = el('div', heading ? 'dk-heading' : '', null, r);
+          e.setAttribute('role', heading ? 'columnheader' : 'cell');
+          if (i === 3 && v) {
+            e.classList.add('dk-summary-result');
+            winnerDot(v, e);
+          }
+          el('span', '', x, e);
+        });
+      }
+      row(['Ván', 'Bên A', 'Bên B', 'Kết quả', 'Lý do'], true);
+      data.games.forEach(function (v) {
+        row([
+          String(v.game + 1),
+          v.end ? v.end.score[side(v, 0)] + ' vàng · phe ' + side(v, 0) : '—',
+          v.end ? v.end.score[side(v, 1)] + ' vàng · phe ' + side(v, 1) : '—',
+          result(v),
+          reason(v, true)
+        ], false, v);
+      });
+      var a = aggregate();
+      if (!data.result) {
+        el('div', 'dk-warning', 'Chưa có kết quả loạt (nhật ký chưa đầy đủ), tạm tính từ các ván đã xong', c);
+      }
+      var totals = el('div', 'dk-totals', null, c);
+      totals.setAttribute('role', 'table');
+      totals.setAttribute('aria-label', 'Tổng vàng và ván thắng theo bên');
+      var headings = el('div', 'dk-totals-row', null, totals);
+      headings.setAttribute('role', 'row');
+      el('div', '', '', headings).setAttribute('role', 'columnheader');
+      [0, 1].forEach(function (b) {
+        var box = el('div', 'dk-team dk-team-' + b, null, headings);
+        box.setAttribute('role', 'columnheader');
+        el('div', 'dk-eyebrow', label(b), box);
+        var n = el('div', 'dk-name', name(b), box);
+        n.title = name(b);
+        if (options.mySide === b) {
+          el('span', 'dk-you', 'Bạn', box);
+        }
+      });
+      [['Tổng vàng', a.gold], ['Ván thắng', a.wins]].forEach(function (entry) {
+        var r = el('div', 'dk-totals-row', null, totals);
+        r.setAttribute('role', 'row');
+        el('div', 'dk-muted', entry[0], r).setAttribute('role', 'rowheader');
+        entry[1].forEach(function (n, b) {
+          el('div', 'dk-total-number dk-side-' + b, numberText(n), r).setAttribute('role', 'cell');
+        });
+      });
+      el('div', 'dk-conclusion', a.winningTeam < 0 ? 'Hòa' : name(a.winningTeam) + ' thắng loạt', c);
+      var why = a.winningTeam < 0 ? 'Hòa: bằng số ván thắng và bằng tổng vàng' :
+        a.wins[0] !== a.wins[1] ? 'Thắng ' + a.wins[a.winningTeam] + ' – ' + a.wins[1 -
+        a.winningTeam] + ' ván' : (a.wins[0] === 1 && a.wins[1] === 1 ? 'Mỗi bên thắng một ván' :
+        'Bằng số ván thắng') + ', hơn tổng vàng ' + a.gold[a.winningTeam] + ' – ' + a.gold[1 - a.winningTeam];
+      el('div', 'dk-muted', why, c);
+    }
+    // Dung phat, thay noi dung the va gan lai dieu khien cua van duoc chon.
+    function select(n) {
+      stop();
+      clearListeners(viewListeners);
+      clearListeners(hoverListeners);
+      selected = n;
+      index = 0;
+      hover = [];
+      panel.textContent = '';
+      canvas = null;
+      playButton = null;
+      tabs.forEach(function (b, i) {
+        b.setAttribute('aria-selected', String(n === i));
+      });
+      if (n >= data.games.length) {
+        summary();
+        return;
+      }
+      var v = current(), layout = el('div', 'dk-layout', null, panel);
+      board = el('div', 'dk-board-column', null, layout);
+      var surface = el('div', 'dk-surface', null, board);
+      boardStatus = el('div', 'dk-board-status', '', surface);
+      if (!v.start) {
+        el('div', 'dk-empty', 'Thiếu dòng mở đầu của ván, không vẽ được bàn cờ.', surface);
+      }
+      else {
+        canvas = el('canvas', 'dk-canvas', null, surface);
+        canvas.setAttribute('aria-label', 'Bản đồ ván ' + (v.game + 1) + '. Tọa độ x là cột, y là hàng.');
+        ctx = canvas.getContext('2d');
+        on(canvas, 'pointermove', tip, true);
+        on(canvas, 'pointerdown', tip, true);
+        on(canvas, 'pointerleave', function () {
+          tooltip.hidden = true;
+        }, true);
+      }
+      var legend = el('div', 'dk-legend', null, board);
+      [
+        'Thợ đào',
+        'Người chặn',
+        'Mỏ (số là trữ lượng)'
+      ].forEach(function (s, i) {
+        var l = el('span', 'dk-legend-item', null, legend);
+        if (i < 2) {
+          icon(['miner', 'blocker'][i], l);
+        }
+        else {
+          el('i', 'dk-swatch', '', l);
+        }
+        el('span', '', s, l);
+      });
+      var info = el('div', 'dk-info', null, layout);
+      controls = card('Phát lại', info);
+      var line = el('div', 'dk-turn-line', null, controls);
+      turnLabel = el('span', 'dk-turn', '', line);
+      el('span', 'dk-muted', '/ ' + (v.start ? v.start.numTurns - 1 : 199), line);
+      var buttons = el('div', 'dk-controls', null, controls);
+      button('Về đầu (Home)', buttons, function () {
+        seek(0, false);
+      }, 'first');
+      button('Lùi một lượt (←)', buttons, function () {
+        seek(index - 1, true);
+      }, 'prev');
+      playButton = button('Phát (Space)', buttons, toggle, 'play');
+      playButton.classList.add('dk-primary');
+      button('Tới một lượt (→)', buttons, function () {
+        seek(index + 1, true);
+      }, 'next');
+      button('Về cuối (End)', buttons, function () {
+        seek(v.turns.length - 1, false);
+      }, 'last');
+      range = el('input', 'dk-range', null, controls);
+      range.type = 'range';
+      range.min = '0';
+      range.max = String(Math.max(0, v.turns.length - 1));
+      range.step = '1';
+      range.setAttribute('aria-label', 'Chọn lượt');
+      on(range, 'input', function () {
+        seek(Number(range.value), false);
+      }, true);
+      var speeds = el('div', 'dk-speeds', null, controls);
+      [0.5, 1, 2, 4, 8].forEach(function (x) {
+        var b = button(String(x).replace('.', ',') + '×', speeds, function () {
+          speed = x;
+          Array.prototype.forEach.call(speeds.children, function (s) {
+            s.setAttribute('aria-pressed', String(s === b));
+          });
+        });
+        b.setAttribute('aria-pressed', String(speed === x));
+      });
+      if (!v.turns.length) {
+        el('div', 'dk-muted', 'Ván này không có lượt nào được ghi.', controls);
+        Array.prototype.forEach.call(controls.querySelectorAll('button,input'), function (b) {
+          b.disabled = true;
+        });
+      }
+      scores = card('Bảng điểm', info);
+      events = card('Sự kiện lượt này', info);
+      var cc = card('Điểm theo lượt', info);
+      chart = svg('svg', {
+        viewBox: '0 0 360 90',
+        role: 'img',
+        'aria-label': 'Biểu đồ vàng đã nộp theo lượt',
+        class: 'dk-chart'
+      }, cc);
+      buildChart(v);
+      units = card('Đơn vị', info);
+      resultCard(v, info);
+      update();
+      resize();
+    }
+    // Dien dat su kien bang ten don vi va toa do trong nhat ky.
+    function eventText(s, st) {
+      var u = unitState(st, s[1]), pos = u ? '(' + u[0] + ', ' + u[1] + ')' : '(?, ?)';
+      switch (s[0]) {
+      case 'mine':
+        return unitName(s[1]) + ' đào 1 vàng tại ' + pos;
+      case 'swap':
+        return unitName(s[1]) + ' đổi chỗ với ' + unitName(s[2]) + ' (bóc lột)';
+      case 'deposit':
+        return unitName(s[1]) + ' nộp ' + s[2] + ' vàng về căn cứ';
+      case 'yield':
+        return 'Tranh ô (' + s[3] + ', ' + s[4] + '): ' + (s[7] === 'a' ? unitName(s[2]) + ' nhường, ' +
+          unitName(s[1]) + ' vào ô' : s[7] === 'b' ? unitName(s[1]) + ' nhường, ' + unitName(s[2]) +
+          ' vào ô' : s[5] && s[6] ? 'cả hai nhường, không ai vào' :
+          'cả hai không nhường, không ai vào');
+      default:
+        return '';
+      }
+    }
+    // Gan su kien re chuot va focus de khoanh don vi.
+    // Gan hover va focus de khoanh sang cac don vi lien quan.
+    function light(e, ids) {
+      e.setAttribute('tabindex', '0');
+      function show() {
+        hover = ids;
+        draw();
+      }
+      function hide() {
+        hover = [];
+        draw();
+      }
+      on(e, 'mouseenter', show, 'hover');
+      on(e, 'mouseleave', hide, 'hover');
+      on(e, 'focus', show, 'hover');
+      on(e, 'blur', hide, 'hover');
+    }
+    function emptyCard(c) {
+      while (c.children.length > 1) {
+        c.removeChild(c.lastChild);
+      }
+    }
+    // Cap nhat luot, diem, su kien, don vi va vi tri tren bieu do.
+    function update() {
+      var v = current(), s = state();
+      if (!v) {
+        return;
+      }
+      tooltip.hidden = true;
+      turnLabel.textContent = !s || s.turn === -1 ? 'Ban đầu' : 'Lượt ' + s.turn;
+      range.value = String(index);
+      range.setAttribute('aria-valuetext', turnLabel.textContent);
+      clearListeners(hoverListeners);
+      emptyCard(scores);
+      emptyCard(events);
+      emptyCard(units);
+      var pair = el('div', 'dk-score-pair', null, scores);
+      [0, 1].forEach(function (b) {
+        var p = side(v, b), c = el('div', 'dk-score-side dk-side-' + b, null, pair);
+        el('div', 'dk-score-name', label(b) + ' · phe ' + p, c);
+        var teamName = v.start && v.start.teamNames[p];
+        el('div', 'dk-team-name' + (teamName ? '' : ' dk-unnamed'), teamName || '(không đặt tên)', c);
+        el('div', 'dk-score-number', s ? s.score[p] : 0, c);
+        el('div', 'dk-muted', 'Vàng đã nộp', c);
+        var carried = s && v.start ? v.start.units.reduce(function (n, d, i) {
+          return n + (d[1] === p && d[2] === 0 && s.units[i] ? s.units[i][2] : 0);
+        }, 0) : 0;
+        el('div', 'dk-carry', 'Đang mang: ' + carried, c);
+      });
+      el('div', 'dk-resources', 'Trữ lượng còn: ' + (s ? v.start && s.reserve.length < v.start.mines.length ? '?' :
+        total(s.reserve) : v.start ? total(v.start.mines, 2) : 0),
+        scores);
+      if (!s || s.turn === -1 || !s.events.length) {
+        el('div', 'dk-muted', !s ? 'Không có lượt được ghi.' : s.turn === -1 ? 'Trạng thái ban đầu.' :
+          'Lượt này không có sự kiện.', events);
+      }
+      else {
+        s.events.forEach(function (e) {
+          var r = el('div', 'dk-event', null, events), dot = el('span', 'dk-dot', '', r);
+          dot.style.backgroundColor = e[0] === 'yield' ? '#7b8794' : colors[unitTeam(e[1])];
+          el('span', '', eventText(e, s), r);
+          light(r, e[0] === 'yield' || e[0] === 'swap' ? [e[1], e[2]] : [e[1]]);
+        });
+      }
+      var unitGrid = el('div', 'dk-unit-grid', null, units);
+      if (!s || !v.start) {
+        el('div', 'dk-muted', 'Chưa có dữ liệu đơn vị.', unitGrid);
+      }
+      if (s && v.start) {
+        [0, 1].forEach(function (b) {
+          var group = el('div', 'dk-unit-side', null, unitGrid);
+          el('div', 'dk-unit-group dk-side-' + b, label(b), group);
+          v.start.units.forEach(function (d, i) {
+            if (mapping(v)[d[1]] !== b || !s.units[i]) {
+              return;
+            }
+            var u = s.units[i], row = el('div', 'dk-unit', null, group), badge = el('span',
+              'dk-unit-icon dk-side-' + b, null, row);
+            icon(['miner', 'blocker'][d[2]] || 'miner', badge);
+            var words = el('div', 'dk-unit-words', null, row);
+            el('span', 'dk-unit-name', unitName(d[0]), words);
+            el('span', 'dk-muted', '(' + u[0] + ', ' + u[1] + ')' + (d[2] === 0 ? ' · vàng ' + u[2] +
+              '/4' : ' · chặn ô'), words);
+            light(row, [d[0]]);
+          });
+        });
+      }
+      if (marker) {
+        var x = chartX(s ? s.turn : -1, v);
+        marker.setAttribute('x1', x);
+        marker.setAttribute('x2', x);
+      }
+      boardStatus.textContent = '';
+      var ended = v.end && (!v.turns.length || index === v.turns.length - 1);
+      var statusText = !s || s.turn === -1 ? 'Trạng thái ban đầu' : 'Lượt ' + s.turn + ' · ' +
+        s.events.length + ' sự kiện';
+      if (ended) {
+        winnerDot(v, boardStatus);
+        statusText = 'Kết thúc: ' + result(v);
+        if (v.end.winner !== -1) {
+          statusText += ' · ' + reason(v).replace(/\.$/, '');
+        }
+      }
+      el('span', 'dk-status-text', statusText, boardStatus);
+      boardStatus.title = statusText;
+    }
+    // Bieu do diem theo luot.
+    // Doi so luot sang hoanh do cua bieu do.
+    function chartX(t, v) {
+      return 12 + (t + 1) / Math.max(1, v.start ? v.start.numTurns : 200) * 292;
+    }
+    // Ve duong bac thang theo ben va gan thao tac tua tren bieu do.
+    function buildChart(v) {
+      var max = Math.max(1, v.turns.reduce(function (n, s) {
+        return Math.max(n, s.score[0], s.score[1]);
+      }, 0));
+      [15, 45, 75].forEach(function (y) {
+        svg('line', { x1: 12, x2: 304, y1: y, y2: y, stroke: '#e7ebef' }, chart);
+      });
+      var finals = [0, 1].map(function (b) {
+        return v.turns.length ? v.turns[v.turns.length - 1].score[side(v, b)] : 0;
+      });
+      var ys = finals.map(function (n) {
+        return 75 - n / max * 60;
+      });
+      if (Math.abs(ys[0] - ys[1]) < 12) {
+        var top = ys[0] <= ys[1] ? 0 : 1;
+        var middle = Math.max(12, Math.min(72, (ys[0] + ys[1]) / 2));
+        ys[top] = middle - 6;
+        ys[1 - top] = middle + 6;
+      }
+      [0, 1].forEach(function (b) {
+        var p = side(v, b), path = '';
+        v.turns.forEach(function (s, i) {
+          path += (i ? 'H' : 'M') + chartX(s.turn, v) + (i ? 'V' : ',') + (75 - s.score[p] / max * 60);
+        });
+        svg('path', { d: path, stroke: colors[b], fill: 'none', 'stroke-width': 2 }, chart);
+        var final = finals[b];
+        var text = svg('text', 
+          { x: 312, y: ys[b], fill: colors[b], 'font-size': 12, 'dominant-baseline': 'middle' }, chart);
+        text.textContent = (b ? 'B ' : 'A ') + numberText(final);
+        if (text.textContent.length > 6) {
+          text.setAttribute('textLength', '42');
+          text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+        }
+      });
+      marker = svg('line', { x1: 12, x2: 12, y1: 6, y2: 80, stroke: '#263747', 'stroke-dasharray': '3 3' }
+        , chart);
+      var dragging = false;
+      // Doi toa do con tro tren bieu do thanh luot gan nhat.
+      // Doi vi tri con tro tren bieu do thanh luot gan nhat.
+      function move(e) {
+        if (!v.turns.length) {
+          return;
+        }
+        var r = chart.getBoundingClientRect(), t = ((e.clientX - r.left) / r.width * 360 - 12) / 292 *
+          (v.start ? v.start.numTurns : 200) - 1;
+        var best = 0;
+        v.turns.forEach(function (s, i) {
+          if (Math.abs(s.turn - t) < Math.abs(v.turns[best].turn - t)) {
+            best = i;
+          }
+        });
+        seek(best, false);
+      }
+      on(chart, 'pointerdown', function (e) {
+        dragging = true;
+        if (chart.setPointerCapture) {
+          chart.setPointerCapture(e.pointerId);
+        }
+        move(e);
+      }, true);
+      on(chart, 'pointermove', function (e) {
+        if (dragging) {
+          move(e);
+        }
+      }, true);
+      on(chart, 'pointerup', function () {
+        dragging = false;
+      }, true);
+      on(chart, 'pointercancel', function () {
+        dragging = false;
+      }, true);
+    }
+    // Ban co: kich thuoc theo khung, khong theo cua so.
+    // Do be rong goc va ban co de doi bo cuc, ti le canvas.
+    function resize() {
+      if (dead) {
+        return;
+      }
+      root.classList.toggle('dk-hep', root.getBoundingClientRect().width < 820);
+      if (!canvas || !current() || !current().start) {
+        return;
+      }
+      if (units) {
+        units.classList.toggle('dk-units-wide', units.getBoundingClientRect().width >= 420);
+      }
+      var d = current().start;
+      root.classList.remove('dk-tiny');
+      margin = 22;
+      var available = Math.min(600, board.getBoundingClientRect().width - 18);
+      if ((available - margin) / d.width < 24) {
+        root.classList.add('dk-tiny');
+        margin = 14;
+        available = Math.min(600, board.getBoundingClientRect().width - 10);
+      }
+      cell = Math.max(1, Math.floor((available - margin) / Math.max(d.width, 1)));
+      boardWidth = cell * d.width + margin;
+      boardHeight = cell * d.height + margin;
+      var dpr = win.devicePixelRatio || 1;
+      canvas.style.width = boardWidth + 'px';
+      canvas.style.height = boardHeight + 'px';
+      canvas.width = Math.round(boardWidth * dpr);
+      canvas.height = Math.round(boardHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+    // Ve toa do, dia hinh, can cu, mo, rao, don vi va huy hieu, vang roi, so mo, hieu ung.
+    function draw(now) {
+      var v = current();
+      if (!canvas || !ctx || !v || !v.start) {
+        return;
+      }
+      var d = v.start, s = state(), t = now === undefined ? win.performance.now() : now;
+      var f = from ? Math.min(1, Math.max(0, (t - motionStart) / duration)) : 1;
+      f = f * f * (3 - 2 * f);
+      ctx.clearRect(0, 0, boardWidth, boardHeight);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '10px ' + canvasFont;
+      ctx.fillStyle = '#697887';
+      for (var x = 0; x < d.width; x++) {
+        ctx.fillText(String(x), margin + (x + 0.5) * cell, margin / 2);
+      }
+      for (var y = 0; y < d.height; y++) {
+        ctx.fillText(String(y), margin / 2, margin + (y + 0.5) * cell);
+      }
+      for (y = 0; y < d.height; y++) {
+        for (x = 0; x < d.width; x++) {
+          var ch = (d.cells[y] || '')[x], px = margin + x * cell, py = margin + y * cell;
+          ctx.fillStyle = ch === '#' ? '#465361' : ch === 'M' ? '#fff1bb' : ch === 'A' || ch === 'B' ?
+            pales[mapping(v)[ch === 'A' ? 0 : 1]] : '#f8fafb';
+          ctx.fillRect(px, py, cell, cell);
+          ctx.strokeStyle = '#e0e5e9';
+          ctx.lineWidth = 0.6;
+          ctx.strokeRect(px, py, cell, cell);
+          if (ch === '#') {
+            ctx.fillStyle = '#596775';
+            ctx.fillRect(px + 2, py + 2, cell - 4, 2);
+          }
+          if (ch === 'A' || ch === 'B') {
+            var baseColor = colors[mapping(v)[ch === 'A' ? 0 : 1]];
+            ctx.strokeStyle = baseColor;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px + 1.5, py + 1.5, cell - 3, cell - 3);
+            var occupied = s && s.units.some(function (u) {
+              return u[0] === x && u[1] === y;
+            });
+            ctx.save();
+            ctx.translate(px, py);
+            if (occupied) {
+              ctx.translate(cell * 0.03, cell * 0.01);
+              ctx.scale(0.42, 0.42);
+            }
+            ctx.lineWidth = occupied ? 3 : 1.8;
+            ctx.beginPath();
+            ctx.moveTo(cell * 0.2, cell * 0.5);
+            ctx.lineTo(cell * 0.5, cell * 0.23);
+            ctx.lineTo(cell * 0.8, cell * 0.5);
+            ctx.moveTo(cell * 0.3, cell * 0.45);
+            ctx.lineTo(cell * 0.3, cell * 0.8);
+            ctx.lineTo(cell * 0.7, cell * 0.8);
+            ctx.lineTo(cell * 0.7, cell * 0.45);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+      d.mines.forEach(function (m, i) {
+        var n = s ? s.reserve[i] : m[2], px = margin + m[0] * cell, py = margin + m[1] * cell;
+        if (!n) {
+          ctx.fillStyle = '#efede3';
+          ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+        }
+        ctx.fillStyle = n ? '#b48b16' : '#a3a295';
+        ctx.fillRect(px + 2, py + cell - 3, (cell - 4) * (m[2] && isNumber(n) ? n / m[2] : 0), 2);
+      });
+      if (s) {
+        s.units.forEach(function (u, i) {
+          var def = d.units[i];
+          if (!def) {
+            return;
+          }
+          var old = from && from.units[i], ux = old ? old[0] + (u[0] - old[0]) * f : u[0], uy = old ?
+            old[1] + (u[1] - old[1]) * f : u[1];
+          var cx = margin + (ux + 0.5) * cell, cy = margin + (uy + 0.5) * cell, radius = cell *
+            (cell < 24 ? 0.42 : 0.38), b = mapping(v)[def[1]];
+          ctx.save();
+          ctx.fillStyle = colors[b];
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          if (def[2] === 0) {
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          } else {
+            var left = cx - radius, top = cy - radius, right = cx + radius, bottom = cy + radius;
+            var corner = radius * 0.3;
+            ctx.moveTo(left + corner, top);
+            ctx.lineTo(right - corner, top);
+            ctx.quadraticCurveTo(right, top, right, top + corner);
+            ctx.lineTo(right, bottom - corner);
+            ctx.quadraticCurveTo(right, bottom, right - corner, bottom);
+            ctx.lineTo(left + corner, bottom);
+            ctx.quadraticCurveTo(left, bottom, left, bottom - corner);
+            ctx.lineTo(left, top + corner);
+            ctx.quadraticCurveTo(left, top, left + corner, top);
+            ctx.closePath();
+          }
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+          if (cell < 18) {
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold ' + Math.max(8, cell * 0.25) + 'px ' + canvasFont;
+            ctx.fillText(['Đ', 'C'][def[2]], cx, cy);
+          } else {
+            ctx.save();
+            ctx.translate(cx - radius * 0.75, cy - radius * 0.75);
+            ctx.scale(radius * 1.5 / 24, radius * 1.5 / 24);
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2.3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke(new win.Path2D(paths[['miner', 'blocker'][def[2]]] || paths.miner));
+            ctx.restore();
+          }
+          ctx.restore();
+          if (hover.indexOf(def[0]) >= 0) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius + 3, 0, Math.PI * 2);
+            ctx.strokeStyle = colors[b];
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+          // Ve huy hieu vang o goc rieng cua o.
+          function badge(value, bottom, bg, fg) {
+            var r = Math.min(cell * 0.22, Math.max(4, cell * 0.16));
+            var bx = margin + (ux + 1) * cell - r - 1;
+            var by = margin + uy * cell + (bottom ? cell - r - 1 : r + 1);
+            ctx.beginPath();
+            ctx.arc(bx, by, r, 0, Math.PI * 2);
+            ctx.fillStyle = bg;
+            ctx.fill();
+            ctx.fillStyle = fg;
+            ctx.font = 'bold ' + Math.max(8, cell * 0.24) + 'px ' + canvasFont;
+            if (!bottom || cell >= 24) {
+              ctx.fillText(numberText(value), bx, by, r * 2);
+            }
+          }
+          if (u[2]) {
+            badge(u[2], false, '#f2c744', '#674600');
+          }
+        });
+      }
+      d.mines.forEach(function (m, i) {
+        var n = s ? s.reserve[i] : m[2];
+        // Nen nhan tach so mo khoi don vi o moi kich thuoc o.
+        if (cell < 24 || s && s.units.some(function (u) {
+          return u[0] === m[0] && u[1] === m[1];
+        })) {
+          ctx.fillStyle = n ? '#fff1bb' : '#efede3';
+          ctx.fillRect(margin + m[0] * cell + 0.5, margin + m[1] * cell + 0.5, cell * 0.48,
+            Math.max(Math.min(cell * 0.48, 9), cell * 0.15 + 6));
+        }
+        ctx.fillStyle = n ? '#735711' : '#93918b';
+        ctx.font = 'bold ' + Math.max(8, Math.min(11, cell * 0.28)) + 'px ' + canvasFont;
+        ctx.textAlign = 'left';
+        ctx.fillText(numberText(n), margin + m[0] * cell + 2, margin + m[1] * cell + Math.max(4, cell *
+          0.15), Math.max(1, cell * 0.48 - 2));
+        ctx.textAlign = 'center';
+      });
+      if (s) {
+        effects(s, playing ? Math.max(0.15, 1 - (t - lastTick) / (250 / speed)) : 1);
+      }
+    }
+    // Hieu ung cua luot hien tai.
+    // Ve doi cho, tranh o, dao va nop theo su kien; giam do ro khi dang phat.
+    function effects(s, alpha) {
+      // Doi toa do o thanh tam o tren canvas.
+      function center(u) {
+        return [margin + (u[0] + 0.5) * cell, margin + (u[1] + 0.5) * cell];
+      }
+      s.events.forEach(function (e) {
+        var u = unitState(s, e[1]);
+        if (!u) {
+          return;
+        }
+        var c = center(u), target, p;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 2;
+        if (e[0] === 'swap') {
+          target = unitState(s, e[2]);
+          if (target) {
+            p = center(target);
+            var a = Math.atan2(p[1] - c[1], p[0] - c[0]);
+            ctx.strokeStyle = colors[unitTeam(e[1])];
+            ctx.beginPath();
+            ctx.moveTo(c[0], c[1]);
+            ctx.lineTo(p[0], p[1]);
+            ctx.lineTo(p[0] - 7 * Math.cos(a - 0.5), p[1] - 7 * Math.sin(a - 0.5));
+            ctx.moveTo(p[0], p[1]);
+            ctx.lineTo(p[0] - 7 * Math.cos(a + 0.5), p[1] - 7 * Math.sin(a + 0.5));
+            ctx.moveTo(c[0], c[1]);
+            ctx.lineTo(c[0] + 7 * Math.cos(a - 0.5), c[1] + 7 * Math.sin(a - 0.5));
+            ctx.moveTo(c[0], c[1]);
+            ctx.lineTo(c[0] + 7 * Math.cos(a + 0.5), c[1] + 7 * Math.sin(a + 0.5));
+            ctx.stroke();
+          }
+        } else {
+          if (e[0] === 'mine' || e[0] === 'yield') {
+            if (e[0] === 'yield') {
+              c = center([e[3], e[4]]);
+            }
+            ctx.strokeStyle = e[0] === 'mine' ? '#e2ac00' : '#ab4f31';
+            for (var i = 0; i < 8; i++) {
+              var angle = i * Math.PI / 4;
+              ctx.beginPath();
+              ctx.moveTo(c[0] + Math.cos(angle) * cell * 0.26, c[1] + Math.sin(angle) * cell * 0.26);
+              ctx.lineTo(c[0] + Math.cos(angle) * cell * 0.45, c[1] + Math.sin(angle) * cell * 0.45);
+              ctx.stroke();
+            }
+          } else {
+            if (e[0] === 'deposit') {
+              var def = unitDef(e[1]);
+              c = center(current().start.bases[def ? def[1] : 0]);
+              ctx.strokeStyle = colors[unitTeam(e[1])];
+              ctx.beginPath();
+              ctx.arc(c[0], c[1], cell * (0.3 + (1 - alpha) * 0.3), 0, 7);
+              ctx.stroke();
+              ctx.fillStyle = colors[unitTeam(e[1])];
+              ctx.font = 'bold ' + Math.max(9, cell * 0.3) + 'px ' + canvasFont;
+              var textY = Math.max(6, c[1] - cell * 0.5 - 7 - (1 - alpha) * 6);
+              ctx.strokeStyle = '#fff';
+              ctx.lineWidth = 3;
+              ctx.strokeText('+' + numberText(e[2]), c[0], textY);
+              ctx.fillText('+' + numberText(e[2]), c[0], textY);
+            }
+          }
+        }
+        ctx.restore();
+      });
+    }
+    // Hien thong tin o va giu tooltip trong khung viewer.
+    // Ghep thong tin o dang tro va giu tooltip trong khung viewer.
+    function tip(e) {
+      if (!canvas || !current().start) {
+        return;
+      }
+      var r = canvas.getBoundingClientRect(), d = current().start, s = state();
+      var x = Math.floor((e.clientX - r.left - margin) / cell), y = Math.floor((e.clientY - r.top -
+        margin) / cell);
+      if (x < 0 || y < 0 || x >= d.width || y >= d.height) {
+        tooltip.hidden = true;
+        return;
+      }
+      var terrain = (d.cells[y] || '')[x], parts = [
+          'Ô (' + x + ', ' + y + ')',
+          { '#': 'Đá', '.': 'Đất trống', A: 'Căn cứ phe 0', B: 'Căn cứ phe 1', M: 'Mỏ' }[terrain] || 'Ô trống'
+        ];
+      d.mines.forEach(function (m, i) {
+        if (m[0] === x && m[1] === y) {
+          parts.push('còn ' + numberText(s ? s.reserve[i] : m[2]) + '/' + m[2] + ' vàng');
+        }
+      });
+      if (s) {
+        s.units.forEach(function (u, i) {
+          if (u[0] === x && u[1] === y && d.units[i]) {
+            parts.push(unitName(d.units[i][0]) + ' (' + label(mapping(current())[d.units[i][1]]) + ')' +
+              (d.units[i][2] === 0 ? ' mang ' + u[2] + ' vàng' : ' (chặn ô)'));
+          }
+        });
+      }
+      tooltip.textContent = parts.join(' · ');
+      tooltip.hidden = false;
+      var rr = root.getBoundingClientRect();
+      tooltip.style.left = Math.max(4, Math.min(rr.width - tooltip.offsetWidth - 4, e.clientX - rr.left +
+        12)) + 'px';
+      tooltip.style.top = Math.max(4, Math.min(root.clientHeight - tooltip.offsetHeight - 4, e.clientY -
+        rr.top + 18)) + 'px';
+    }
+    // Doc nhat ky, dung dau trang va canh bao, sau do mo the dau tien.
+    function loaded(text) {
+      if (dead) {
+        return;
+      }
+      data = parseLog(text);
+      root.textContent = '';
+      if (!data.series && !data.result && !data.games.length) {
+        el('div', 'dk-empty', 'Không đọc được nhật ký: không có dòng hợp lệ nào.', root);
+        return;
+      }
+      var header = el('div', 'dk-scoreboard', null, root), a = aggregate();
+      // Dung nhan ben, ten nguoi choi va chip cua nguoi xem.
+      function team(b) {
+        var box = el('div', 'dk-team dk-team-' + b, null, header);
+        el('div', 'dk-eyebrow', label(b), box);
+        var n = el('div', 'dk-name', name(b), box);
+        n.title = name(b);
+        if (options.mySide === b) {
+          el('span', 'dk-you', 'Bạn', box);
+        }
+      }
+      team(0);
+      var middle = el('div', 'dk-match', null, header);
+      el('div', 'dk-match-score', a.wins[0] + ' – ' + a.wins[1], middle);
+      el('div', 'dk-muted', 'Loạt ' + (data.series && data.series.numGames || data.games.length) +
+        ' ván · Bản đồ ' + (data.series && data.series.mapName || 'chưa rõ'), middle);
+      team(1);
+      if (!data.complete) {
+        var warning = el('div', 'dk-warning', null, root);
+        el('strong', '', 'Nhật ký chưa đầy đủ', warning);
+        el('div', '', data.warnings.filter(function (s) {
+          return /Thiếu|không có dòng kết thúc/.test(s);
+        }).join(' ') + ' Phần đã ghi vẫn xem được.', warning);
+      }
+      var others = data.warnings.filter(function (s) {
+        return !/Thiếu|không có dòng kết thúc/.test(s);
+      });
+      if (others.length) {
+        el('div', 'dk-notices', others.join(' '), root);
+      }
+      var tablist = el('div', 'dk-tabs', null, root);
+      tablist.setAttribute('role', 'tablist');
+      tablist.setAttribute('aria-label', 'Chọn ván hoặc tổng kết');
+      data.games.map(function (v) {
+        return 'Ván ' + (v.game + 1);
+      }).concat(['Tổng kết']).forEach(function (name, i) {
+        var b = el('button', 'dk-btn dk-tab', name, tablist);
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        on(b, 'click', function () {
+          select(i);
+        });
+        tabs.push(b);
+      });
+      panel = el('div', 'dk-panel', null, root);
+      panel.setAttribute('role', 'tabpanel');
+      tooltip = el('div', 'dk-tooltip', '', root);
+      tooltip.hidden = true;
+      tooltip.setAttribute('role', 'tooltip');
+      select(0);
+    }
+    // Phim tat chi ap dung cho viewer dang hoat dong.
+    // Chi xu ly phim cua viewer dang hoat dong, ton trong o nhap va thanh keo.
+    function key(e) {
+      if (active !== instance || !data || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      var target = e.target, inside = root.contains(target), tag = target.tagName ?
+        target.tagName.toLowerCase() : '';
+      if (!inside && (/^(input|textarea|select)$/.test(tag) || target.isContentEditable)) {
+        return;
+      }
+      if (target === range && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' ||
+        e.key === 'End')) {
+        return;
+      }
+      var handled = true;
+      if (e.key === ' ' || e.code === 'Space') {
+        toggle();
+      }
+      else {
+        if (e.key === 'ArrowLeft') {
+          seek(index - 1, true);
+        }
+        else {
+          if (e.key === 'ArrowRight') {
+            seek(index + 1, true);
+          }
+          else {
+            if (e.key === 'Home') {
+              seek(0, false);
+            }
+            else {
+              if (e.key === 'End') {
+                if (current()) {
+                  seek(current().turn.length - 1, false);
+                }
+              } else {
+                if (/^[1-9]$/.test(e.key) && Number(e.key) <= data.games.length + 1) {
+                  select(Number(e.key) - 1);
+                }
+                else {
+                  handled = false;
+                }
+              }
+            }
+          }
+        }
+      }
+      if (handled) {
+        e.preventDefault();
+      }
+    }
+    var instance = {
+      root: root,
+      destroy: function () {
+        if (dead) {
+          return;
+        }
+        dead = true;
+        stop();
+        clearListeners(listeners);
+        clearListeners(viewListeners);
+        clearListeners(hoverListeners);
+        if (observer) {
+          observer.disconnect();
+        }
+        instances.splice(instances.indexOf(instance), 1);
+        if (active === instance) {
+          active = instances[0] || null;
+        }
+        root.textContent = '';
+        root.removeAttribute('tabindex');
+        root.classList.remove('dk-viewer', 'dk-hep', 'dk-tiny');
+      }
+    };
+    instances.push(instance);
+    if (!active) {
+      active = instance;
+    }
+    root.textContent = '';
+    root.classList.add('dk-viewer');
+    root.setAttribute('tabindex', '0');
+    on(root, 'pointerdown', function () {
+      active = instance;
+    });
+    on(root, 'focusin', function () {
+      active = instance;
+    });
+    on(document, 'keydown', key);
+    if (win.ResizeObserver) {
+      observer = new win.ResizeObserver(resize);
+      observer.observe(root);
+    } else {
+      on(win, 'resize', resize);
+    }
+    if (options.url) {
+      el('div', 'dk-empty', 'Đang tải nhật ký…', root);
+      win.fetch(options.url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+        if (!r.ok) {
+          throw new Error('HTTP ' + r.status);
+        }
+        return r.text();
+      }).then(loaded).catch(function (e) {
+        if (!dead) {
+          root.textContent = '';
+          el('div', 'dk-empty', 'Không tải được nhật ký: ' + (/^HTTP /.test(e.message) ? e.message :
+            'lỗi mạng'), root);
+        }
+      });
+    } else {
+      loaded(options.text);
+    }
+    return { destroy: instance.destroy };
+  }
+  var DKViewer = { mount: mount, _parse: parseLog, __version: '2.0' };
+  globalScope.DKViewer = DKViewer;
+  if (typeof module === 'object' && module && module.exports) {
+    module.exports = DKViewer;
+  }
+}(typeof window !== 'undefined' ? window : this));
+
+</script>
+{% endraw %}

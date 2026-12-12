@@ -1,0 +1,136 @@
+{# Style chung của các trang Đấu trường. Mọi lớp mang tiền tố dk- và đứng dưới .dk, để
+   CSS của site (vốn đè lên p, bảng, tiêu đề) không làm lệch, và CSS này không lan ra
+   chỗ khác. Phần xem trận có CSS riêng trong viewer.html, dưới .dk-viewer. #}
+<style>
+    .dk { margin-top: .4em; }
+    .dk .dk-contents { display: flex; flex-wrap: wrap; gap: .4em; margin: 0 0 1.1em; padding: 0;
+                      list-style: none; }
+    .dk .dk-contents a { display: inline-block; padding: .2em .75em; border: 1px solid #d6dbe3;
+                        border-radius: 999px; font-size: .92em; text-decoration: none; }
+    .dk .dk-contents a:hover { background: rgba(74, 144, 217, .08); }
+
+    .dk .dk-section { border: 1px solid #dde1e7; border-radius: 6px; padding: .8em 1em 1em;
+                   margin-bottom: 1.3em; }
+    .dk .dk-section > h3 { margin: .1em 0 .7em; font-size: 1.2em; border: 0; padding: 0; }
+    .dk .dk-section > h4, .dk .dk-subheading { margin: 1em 0 .5em; font-size: 1.02em; font-weight: 600; }
+    .dk .dk-heading { display: flex; justify-content: space-between; align-items: baseline;
+                  flex-wrap: wrap; gap: .5em; margin-bottom: .5em; }
+    .dk .dk-heading > h3 { margin: 0; font-size: 1.2em; border: 0; padding: 0; }
+
+    .dk .dk-hint { color: #6b7280; font-size: .9em; }
+    .dk .dk-empty { color: #6b7280; font-style: italic; margin: .3em 0; }
+
+    .dk .dk-alert { border-left: 4px solid #4a90d9; background: #eef4fb; padding: .55em .85em;
+                  border-radius: 4px; margin: 0 0 1em; }
+    .dk .dk-alert-error { border-left-color: #b3261e; background: #fbeeee; }
+    .dk .dk-alert-success { border-left-color: #2e7d32; background: #edf7ee; }
+    .dk .dk-alert-warning { border-left-color: #e0900a; background: #fff6e5; }
+    .dk ul.dk-messages { list-style: none; margin: 0 0 1em; padding: 0; }
+    .dk ul.dk-messages li { margin: 0 0 .4em; }
+
+    /* Bảng: selector đủ cụ thể để thắng CSS bảng của site. */
+    .dk table.dk-table { width: 100%; border-collapse: collapse; margin: .2em 0 .4em;
+                        font-size: .95em; }
+    .dk table.dk-table th, .dk table.dk-table td { border: 0; border-bottom: 1px solid #e5e7eb;
+                                                 padding: .4em .5em; text-align: left;
+                                                 vertical-align: top; background: none; }
+    .dk table.dk-table th { font-weight: 600; color: #4b5563; font-size: .9em;
+                           white-space: nowrap; }
+    .dk table.dk-table td.dk-number, .dk table.dk-table th.dk-number { text-align: right;
+                                                              white-space: nowrap; }
+    .dk table.dk-table tr:last-child td { border-bottom: 0; }
+    .dk .dk-scroll { overflow-x: auto; }
+
+    .dk .dk-badge { display: inline-block; font-size: .78em; padding: .08em .55em;
+                  border-radius: 10px; white-space: nowrap; font-weight: 600; }
+    .dk .dk-badge-pending, .dk .dk-badge-running { background: #fff1d6; color: #8a5300; }
+    .dk .dk-badge-ok, .dk .dk-badge-done { background: #e6f4e6; color: #2e7d32; }
+    .dk .dk-badge-error { background: #fbe4e2; color: #b3261e; }
+    .dk .dk-badge-hidden { background: #eceff3; color: #555; }
+    .dk .dk-badge-bot { background: #e3f0fb; color: #1a5f9e; }
+
+    .dk .dk-form { display: flex; flex-wrap: wrap; gap: .8em 1.2em; align-items: flex-end; }
+    .dk .dk-field { display: flex; flex-direction: column; gap: .2em; min-width: 12em; }
+    .dk .dk-field label { font-weight: 600; font-size: .9em; }
+    .dk .dk-field select, .dk .dk-field input[type="text"] { min-width: 14em; max-width: 100%; }
+    .dk .dk-wide-field { flex: 1 1 100%; }
+    .dk .dk-or { align-self: center; color: #6b7280; font-size: .9em; }
+    .dk .dk-file-picker { border: 1px dashed #c4cad3; border-radius: 6px; padding: .5em .7em; }
+    .dk .dk-buttons { display: flex; gap: .6em; align-items: center; flex-wrap: wrap; }
+    .dk .dk-secondary-button { background: #6d6d6d; }
+    .dk .dk-delete-button { background: #b3261e; }
+    .dk form.dk-inline { display: inline; }
+
+    .dk .dk-description { line-height: 1.55; }
+    .dk details.dk-details > summary { cursor: pointer; font-weight: 600; margin: .2em 0; }
+    .dk pre.dk-code { background: #f6f8fa; border: 1px solid #e5e7eb; border-radius: 4px;
+                    padding: .6em .8em; max-height: 28em; overflow: auto; white-space: pre-wrap;
+                    word-break: break-word; font-size: .86em; margin: .3em 0 .8em; }
+    .dk .dk-file { margin: 0 0 .8em; }
+    .dk .dk-file > summary { font-family: monospace; }
+    .dk .dk-file .codehilite { max-height: 40em; overflow: auto; }
+
+    .dk .dk-teams { display: flex; align-items: center; justify-content: center; gap: 1em;
+                  flex-wrap: wrap; text-align: center; margin: .3em 0 .6em; }
+    .dk .dk-team-side { flex: 1 1 14em; max-width: 26em; padding: .5em .7em; border-radius: 6px;
+                      border: 1px solid #dde1e7; }
+    .dk .dk-team-side-a { border-top: 4px solid #2f6fb5; }
+    .dk .dk-team-side-b { border-top: 4px solid #c0392b; }
+    .dk .dk-team-side .dk-side-label { font-size: .8em; color: #6b7280; text-transform: uppercase;
+                                  letter-spacing: .05em; }
+    .dk .dk-team-side .dk-side-name { font-weight: 600; font-size: 1.05em; word-break: break-word; }
+    .dk .dk-team-side .dk-score { font-size: 1.6em; font-weight: 700; line-height: 1.2; }
+    .dk .dk-vs { font-weight: 700; color: #6b7280; }
+    .dk .dk-winner { outline: 2px solid #2e7d32; }
+    .dk .dk-summary { text-align: center; font-size: 1.05em; margin: .2em 0 .8em; }
+    .dk .dk-viewer-host { margin: .8em 0; min-height: 4em; }
+
+    .dk .dk-arena-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+                     gap: 1em; }
+    .dk .dk-arena-card { border: 1px solid #dde1e7; border-left: 4px solid #4a90d9;
+                     border-radius: 6px; padding: .7em .9em; text-decoration: none;
+                     display: block; color: inherit; }
+    .dk .dk-arena-card:hover { background: rgba(74, 144, 217, .06); }
+    .dk .dk-arena-card-closed { border-left-color: #9aa0a6; }
+    .dk .dk-arena-card .dk-arena-name { font-weight: 600; font-size: 1.1em; }
+
+    @media (max-width: 640px) {
+        .dk .dk-field, .dk .dk-field select, .dk .dk-field input[type="text"] { min-width: 0;
+                                                                                   width: 100%; }
+        .dk .dk-field { flex: 1 1 100%; }
+    }
+
+    /* Chủ đề tối theo cài đặt tài khoản (body[data-theme]); chỉ "auto" mới nghe hệ điều
+       hành. Selector phẳng, không lồng, vì đây là CSS thuần không qua sass. */
+    body[data-theme="dark"] .dk .dk-section, body[data-theme="dark"] .dk .dk-team-side, body[data-theme="dark"] .dk .dk-arena-card { border-color: #444; }
+    body[data-theme="dark"] .dk table.dk-table th, body[data-theme="dark"] .dk table.dk-table td { border-bottom-color: #3a3a3a; }
+    body[data-theme="dark"] .dk table.dk-table th, body[data-theme="dark"] .dk .dk-hint, body[data-theme="dark"] .dk .dk-empty, body[data-theme="dark"] .dk .dk-or, body[data-theme="dark"] .dk .dk-vs, body[data-theme="dark"] .dk .dk-team-side .dk-side-label { color: #aaa; }
+    body[data-theme="dark"] .dk pre.dk-code { background: #1e2227; border-color: #3a3a3a; }
+    body[data-theme="dark"] .dk .dk-alert { background: #16273a; }
+    body[data-theme="dark"] .dk .dk-alert-error { background: #3a1d1b; }
+    body[data-theme="dark"] .dk .dk-alert-success { background: #1c3a1c; }
+    body[data-theme="dark"] .dk .dk-alert-warning { background: #3a2c12; }
+    body[data-theme="dark"] .dk .dk-badge-pending, body[data-theme="dark"] .dk .dk-badge-running { background: #3a2c12; color: #f3c969; }
+    body[data-theme="dark"] .dk .dk-badge-ok, body[data-theme="dark"] .dk .dk-badge-done { background: #1c3a1c; color: #a5d6a7; }
+    body[data-theme="dark"] .dk .dk-badge-error { background: #3a1d1b; color: #f2a29b; }
+    body[data-theme="dark"] .dk .dk-badge-hidden { background: #2c2f33; color: #bbb; }
+    body[data-theme="dark"] .dk .dk-badge-bot { background: #16334d; color: #9ecbf0; }
+    body[data-theme="dark"] .dk .dk-file-picker, body[data-theme="dark"] .dk .dk-contents a { border-color: #555; }
+
+    @media (prefers-color-scheme: dark) {
+        body[data-theme="auto"] .dk .dk-section, body[data-theme="auto"] .dk .dk-team-side, body[data-theme="auto"] .dk .dk-arena-card { border-color: #444; }
+        body[data-theme="auto"] .dk table.dk-table th, body[data-theme="auto"] .dk table.dk-table td { border-bottom-color: #3a3a3a; }
+        body[data-theme="auto"] .dk table.dk-table th, body[data-theme="auto"] .dk .dk-hint, body[data-theme="auto"] .dk .dk-empty, body[data-theme="auto"] .dk .dk-or, body[data-theme="auto"] .dk .dk-vs, body[data-theme="auto"] .dk .dk-team-side .dk-side-label { color: #aaa; }
+        body[data-theme="auto"] .dk pre.dk-code { background: #1e2227; border-color: #3a3a3a; }
+        body[data-theme="auto"] .dk .dk-alert { background: #16273a; }
+        body[data-theme="auto"] .dk .dk-alert-error { background: #3a1d1b; }
+        body[data-theme="auto"] .dk .dk-alert-success { background: #1c3a1c; }
+        body[data-theme="auto"] .dk .dk-alert-warning { background: #3a2c12; }
+        body[data-theme="auto"] .dk .dk-badge-pending, body[data-theme="auto"] .dk .dk-badge-running { background: #3a2c12; color: #f3c969; }
+        body[data-theme="auto"] .dk .dk-badge-ok, body[data-theme="auto"] .dk .dk-badge-done { background: #1c3a1c; color: #a5d6a7; }
+        body[data-theme="auto"] .dk .dk-badge-error { background: #3a1d1b; color: #f2a29b; }
+        body[data-theme="auto"] .dk .dk-badge-hidden { background: #2c2f33; color: #bbb; }
+        body[data-theme="auto"] .dk .dk-badge-bot { background: #16334d; color: #9ecbf0; }
+        body[data-theme="auto"] .dk .dk-file-picker, body[data-theme="auto"] .dk .dk-contents a { border-color: #555; }
+    }
+</style>

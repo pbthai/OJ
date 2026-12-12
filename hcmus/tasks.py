@@ -124,3 +124,4 @@ def _groups(names):
 def _orgs(pks):
     from judge.models import Organization
     return list(Organization.objects.filter(pk__in=pks))
+from hcmus.doikhang import tasks as _dk_tasks  # noqa: E305,E402,F401,I100  để celery đăng ký task Đấu trường

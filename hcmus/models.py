@@ -1301,3 +1301,4 @@ def _bot_bao_ticket(sender, instance, created, **kwargs):
     except Exception:       # noqa: BLE001
         link = ''
     bot_noi(None, 'ticket', 'Ticket mới: %s — %s' % (instance.title, instance.user), link)
+from hcmus.doikhang.models import Strategy, Arena, Match  # noqa: E305,E402,F401,I100  Đấu trường

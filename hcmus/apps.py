@@ -10,3 +10,4 @@ class HCMUSConfig(AppConfig):
         from hcmus import audit  # noqa: F401
         # Nạp signal cấp quyền giảng viên theo email khoa (xem hcmus/signals.py).
         from hcmus import signals  # noqa: F401
+        from hcmus.doikhang import signals as _dk_signals  # noqa: F401  nhóm menu Đấu trường

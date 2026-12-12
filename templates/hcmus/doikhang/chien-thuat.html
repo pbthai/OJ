@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{# Một chiến thuật (hcmus/doikhang/views.py:strategy): tác giả hoặc giảng viên xem.
+   Mã nguồn hiện qua bộ tô màu của site (pygments tự thoát HTML), nhật ký dịch qua
+   autoescape. Đang dịch thì trang tự tải lại. #}
+{% block media %}
+    {% include "hcmus/doikhang/styles.html" %}
+{% endblock %}
+
+{% block js_media %}
+    {% if is_compiling %}
+        <script>setTimeout(function () { location.reload(); }, 3000);</script>
+    {% endif %}
+{% endblock %}
+
+{% block body %}
+<div class="dk">
+    {% if messages %}
+        <ul class="dk-messages">
+            {% for m in messages %}
+                <li class="dk-alert {% if m.level_tag == 'error' %}dk-alert-error{% elif m.level_tag == 'success' %}dk-alert-success{% endif %}">{{ m }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <p><a href="{{ url('hcmus_dk_dau_truong', arena_record.slug) }}#chien-thuat">&larr; {{ arena_record.name }}</a></p>
+
+    <section class="dk-section">
+        <div class="dk-heading">
+            <h3>{{ strategy_record.display_name }}</h3>
+            <span>
+                {% if strategy_record.is_bot %}<span class="dk-badge dk-badge-bot">bot</span>{% endif %}
+                {% if strategy_record.hidden %}<span class="dk-badge dk-badge-hidden">đã ẩn</span>{% endif %}
+                {% if strategy_record.status == 'ok' %}<span class="dk-badge dk-badge-ok">dịch được</span>
+                {% elif strategy_record.status == 'loi' %}<span class="dk-badge dk-badge-error">dịch lỗi</span>
+                {% elif strategy_record.status == 'dang' %}<span class="dk-badge dk-badge-running">đang dịch</span>
+                {% else %}<span class="dk-badge dk-badge-pending">chờ dịch</span>{% endif %}
+            </span>
+        </div>
+        <p class="dk-hint">
+            {% if strategy_record.is_bot %}Bot của giảng viên, mã nguồn không lưu trên site.
+            {% else %}Nộp {{ relative_time(strategy_record.created_at) }}{% if not is_mine %} bởi {{ link_user(strategy_record.author) }}{% endif %}.{% endif %}
+            {% if is_compiling %} Đang dịch, trang tự tải lại sau vài giây.{% endif %}
+        </p>
+
+        {% if not strategy_record.is_bot %}
+            <div class="dk-buttons">
+                <form method="post" action="{{ url('hcmus_dk_an', arena_record.slug, strategy_record.id) }}" class="dk-inline"
+                      {% if not strategy_record.hidden %}onsubmit="return confirm('Ẩn chiến thuật này? Trận cũ vẫn xem lại được.')"{% endif %}>
+                    {% csrf_token %}
+                    {% if strategy_record.hidden %}
+                        <button type="submit" class="button">Hiện lại</button>
+                    {% else %}
+                        <button type="submit" class="button dk-secondary-button">Ẩn chiến thuật</button>
+                    {% endif %}
+                </form>
+            </div>
+        {% endif %}
+    </section>
+
+    {% if not strategy_record.is_bot %}
+        <section class="dk-section">
+            <h3>Nhật ký dịch</h3>
+            {% if strategy_record.compile_log %}
+                <pre class="dk-code">{{ strategy_record.compile_log }}</pre>
+            {% elif strategy_record.status == 'ok' %}
+                <p class="dk-empty">Dịch sạch, không có cảnh báo.</p>
+            {% else %}
+                <p class="dk-empty">Chưa có.</p>
+            {% endif %}
+        </section>
+
+        <section class="dk-section">
+            <h3>Mã nguồn ({{ payload|length }} tệp)</h3>
+            {% for path, content in payload %}
+                <details class="dk-file" {% if loop.length <= 3 %}open{% endif %}>
+                    <summary>{{ path }}</summary>
+                    {{ content|highlight('cpp') }}
+                </details>
+            {% else %}
+                <p class="dk-empty">Không có tệp nào.</p>
+            {% endfor %}
+        </section>
+    {% endif %}
+
+    <section class="dk-section">
+        <h3>Trận dùng chiến thuật này</h3>
+        {% if matches %}
+            <div class="dk-scroll">
+            <table class="dk-table">
+                <thead><tr><th>Trận</th><th>Lúc</th><th>Bên A</th><th>Bên B</th><th>Bản đồ</th><th>Kết quả</th></tr></thead>
+                <tbody>
+                {% for t in matches %}
+                    <tr>
+                        <td><a href="{{ url('hcmus_dk_tran', arena_record.slug, t.id) }}">#{{ t.id }}</a></td>
+                        <td>{{ relative_time(t.created_at) }}</td>
+                        <td>{{ t.side_a.display_name }}</td>
+                        <td>{{ t.side_b.display_name }}</td>
+                        <td>{{ t.map_name }}</td>
+                        <td>{% if t.status == 'xong' %}<span class="dk-badge dk-badge-done">xong</span>
+                            {% elif t.status == 'loi' %}<span class="dk-badge dk-badge-error">lỗi</span>
+                            {% elif t.status == 'dang' %}<span class="dk-badge dk-badge-running">đang chạy</span>
+                            {% else %}<span class="dk-badge dk-badge-pending">đang chờ</span>{% endif %}
+                            {{ t.summary }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        {% else %}
+            <p class="dk-empty">Chưa có trận nào.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
