@@ -54,9 +54,8 @@ def resolve_objects(request, path):
                 raise Http404
             objects['filter_class'] = organization
     if 'contest' in params:
-        queryset = access.contests([objects['class']]) if 'class' in objects else access.contests()
-        if 'filter_class' in objects:
-            queryset = queryset.filter(organization=objects['filter_class'])
+        organization = objects.get('class') or objects.get('filter_class')
+        queryset = access.contests([organization] if organization else None)
         objects['filter_contest'] = get_object_or_404(queryset, key=params['contest'])
     if 'problem' in params:
         objects['filter_problem'] = access.problem(params['problem'])
@@ -98,9 +97,9 @@ def export_guard(request, cells):
         raise APIError(422, 'EXPORT_TOO_LARGE', 'Bảng vượt 200.000 ô. Hãy chia nhỏ lớp hoặc chọn ít contest hơn.')
 
 
-def class_info(organization, detail=False):
+def class_info(organization, access, detail=False):
     row = {'slug': organization.slug, 'name': organization.name, 'member_count': organization.members.count(),
-           'contest_count': organization.contest_set.count()}
+           'contest_count': access.contests([organization]).count()}
     if detail:
         row['description'] = organization.about
         row['admins'] = [person(profile) for profile in
@@ -224,9 +223,9 @@ def handle(request, **path):
         return page(request, ApiLog.objects.filter(user=request.user).select_related('key').order_by('-pk'),
                     serializer=serialize_log)
     if name == 'classes':
-        return page(request, access.classes.order_by('slug'), serializer=class_info)
+        return page(request, access.classes.order_by('slug'), serializer=lambda org: class_info(org, access))
     if name == 'class_detail':
-        return json_response(class_info(objects['class'], detail=True))
+        return json_response(class_info(objects['class'], access, detail=True))
     if name == 'members':
         members = access.students([objects['class']]).select_related('user').order_by('user__username')
         if exporting:
@@ -288,7 +287,7 @@ def handle(request, **path):
             if parameter in params:
                 queryset = queryset.filter(**{lookup: params[parameter]})
         if 'filter_class' in objects:
-            queryset = queryset.filter(contests__contest__organization=objects['filter_class'])
+            queryset = queryset.filter(contests__contest__in=access.contests([objects['filter_class']]))
         return page(request, queryset.select_related('group').prefetch_related('types').distinct().order_by('code'),
                     serializer=problem_info)
     if name == 'problem':
@@ -311,9 +310,8 @@ def handle(request, **path):
                               'attempts_before_ac': dict(Counter(first_ac.values())),
                               'results': dict(counts), 'languages': dict(languages)})
     if name == 'contests':
-        queryset = access.contests()
-        if 'filter_class' in objects:
-            queryset = queryset.filter(organization=objects['filter_class'])
+        organization = objects.get('filter_class')
+        queryset = access.contests([organization] if organization else None)
         if params.get('mine'):
             queryset = queryset.filter(pk__in=access.editable_contests().values('pk'))
         now = timezone.now()

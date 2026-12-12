@@ -25,9 +25,18 @@ Khóa đã giới hạn lớp vẫn giữ giới hạn khi lớp bị xóa. Nế
 đọc được lớp, contest hay bài nộp nào. `/me` trả cờ `class_limited` để phân biệt trường hợp này
 với khóa không giới hạn lớp.
 
+Contest gắn với lớp khi trường `organization` trỏ tới lớp đó. Contest cũng gắn với lớp
+khi chủ khóa sửa được contest trên web và có ít nhất một sinh viên của lớp trong
+`private_contestants` hoặc có lượt tham gia LIVE. Sinh viên ở đây là thành viên hiện tại,
+trừ người quản trị chính lớp đó. Lượt ảo không tạo liên kết này. Luật áp dụng cả khi
+contest không có `organization`, kể cả với khóa giới hạn lớp.
+Trường `class` trong metadata contest vẫn phản ánh `organization`. Trường này có thể
+là null dù contest gắn với lớp qua thí sinh.
+
 API luôn giao với quyền xem trên web của chủ khóa. Quản trị lớp không tự cho quyền
 xem contest đang ẩn hoặc riêng tư. Khóa không giới hạn lớp được đọc thêm contest mà
-chủ khóa sửa được trên web. Kết quả contest chỉ trả khi chủ khóa xem được bảng điểm đầy đủ.
+chủ khóa sửa được trên web khi không lọc theo lớp. Có sinh viên chung giữa hai lớp không
+tự cho giảng viên lớp kia quyền đọc contest. Kết quả contest chỉ trả khi chủ khóa xem được bảng điểm đầy đủ.
 Ma trận, tiến độ và attention cũng chỉ dùng các contest có quyền này.
 
 Mã nguồn cần cả scope `read:source` và quyền xem chi tiết bài nộp trên web. Thiếu quyền web
@@ -61,6 +70,11 @@ Mỗi khóa có 60 lượt đọc/phút và một hạn mức riêng 10 lượt 
 Mỗi phản hồi có `X-Request-Id` để đối chiếu với nhật ký.
 
 ## Sổ điểm và tệp xuất
+
+Sổ điểm mặc định lấy contest gắn với lớp theo luật ở mục phạm vi. Khi dùng `also=`,
+lấy hợp contest gắn với các lớp đã chọn. Contest chủ khóa sửa được nhưng không gắn với
+lớp nào đã chọn không tự thành cột. Danh sách thí sinh riêng hoặc lượt LIVE của sinh viên
+có thể tạo cột ngay cả khi `organization` của contest để trống.
 
 Sổ điểm lấy lượt LIVE, dùng điểm thực, không dùng điểm đóng băng. Người quản trị các lớp
 được gộp không có trong hàng sinh viên. `also=lop2,lop3` gộp lớp; `contests=a,b` chọn cột.

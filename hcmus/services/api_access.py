@@ -1,7 +1,7 @@
 """R1–R4: mọi đối tượng được lấy từ queryset đã giới hạn quyền hiện tại."""
 from datetime import timedelta
 
-from django.db.models import Q, Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -46,8 +46,23 @@ class Access:
 
     def contests(self, classes=None):
         condition = Q(organization__in=self.classes)
+        memberships = Profile.organizations.through.objects.filter(organization__in=self.classes)
         if classes is not None:
             condition &= Q(organization__in=classes)
+            memberships = memberships.filter(organization__in=classes)
+        # Exclude administrators of each membership's own class, not of the
+        # whole union: an admin of A can still be a student of B.
+        administrators = Organization.admins.through.objects.filter(
+            organization_id=OuterRef('organization_id'), profile_id=OuterRef('profile_id'))
+        students = memberships.exclude(Exists(administrators)).order_by().values('profile_id')
+        private_contests = Contest.private_contestants.through.objects.filter(
+            profile_id__in=students).order_by().values('contest_id')
+        live_contests = ContestParticipation.objects.filter(
+            user_id__in=students, virtual=ContestParticipation.LIVE).order_by().values('contest_id')
+        # Keep membership matching in SQL; UNION avoids multiplying problem
+        # points when several students or LIVE rows link the same contest.
+        condition |= (Q(pk__in=self.editable_contests().values('pk')) &
+                      Q(pk__in=private_contests.union(live_contests)))
         condition &= Q(pk__in=Contest.get_visible_contests(self.user).values('pk'))
         if classes is None and not self.restricted:
             condition |= Q(pk__in=self.editable_contests().values('pk'))

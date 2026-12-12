@@ -174,6 +174,9 @@ class APITests(TestCase):
         self.assertEqual(data['class_median_score'], 35)
 
     def test_restricted_key_overrides_owner_and_editor_permissions(self):
+        # The editable contest must have no current students of A; a shared
+        # student's LIVE row now intentionally links it to A.
+        self.both_profile.organizations.remove(self.org_a)
         self.org_b.admins.add(self.teacher_a_profile)
         self.teacher_a.user_permissions.add(Permission.objects.get(codename='edit_all_contest'))
         self.key.class_limited = True
@@ -191,6 +194,7 @@ class APITests(TestCase):
         self.assertEqual(self.get('/classes').json()['items'], [])
 
     def test_contest_editor_fallback_matches_model(self):
+        self.both_profile.organizations.remove(self.org_a)
         self.contest_b.authors.add(self.teacher_a_profile)
         self.assert_problem(self.get('/contests/contest-b'), 404)
         self.teacher_a.user_permissions.add(Permission.objects.get(codename='edit_own_contest'))
