@@ -59,6 +59,7 @@ class DMOJLoginMiddleware(object):
             change_password_done_path = reverse('password_change_done')
             has_2fa = profile.is_totp_enabled or profile.is_webauthn_enabled
             if (has_2fa and not request.session.get('2fa_passed', False) and
+                    not getattr(request, 'hcmus_token_auth', False) and
                     request.path not in (login_2fa_path, logout_path, webauthn_path) and
                     not request.path.startswith(settings.STATIC_URL)):
                 return HttpResponseRedirect(login_2fa_path + '?next=' + quote(request.get_full_path()))
@@ -147,13 +148,26 @@ class ContestMiddleware(object):
 
 class APIMiddleware(object):
     header_pattern = re.compile('^Bearer ([a-zA-Z0-9_-]{48})$')
+    # HCMUS: khoá API mới của app hcmus có dạng `ojk_...`; app tự xác thực, middleware
+    # này chỉ còn lo token cũ của vnoj.
+    hcmus_key_prefix = 'Bearer ojk_'
 
     def __init__(self, get_response):
         self.get_response = get_response
 
+    @staticmethod
+    def hcmus_token_path_allowed(path):
+        # HCMUS: token cũ toàn quyền trên mọi trang ngoài /admin/, bỏ qua CSRF và 2FA
+        # (tự sinh lại mã dự phòng 2FA, bật tắt máy chấm...). Chỉ cho nó chạm /api/v2/,
+        # chỗ duy nhất vnoj còn API. Không phủ /api/token/ (token tự sinh lại hay tự xoá
+        # chính nó) và /api/hcmus/ (API mới, chỉ nhận khoá ojk_).
+        return path.startswith('/api/v2/')
+
     def __call__(self, request):
         full_token = request.headers.get('authorization', '')
         if not full_token:
+            return self.get_response(request)
+        if full_token.startswith(self.hcmus_key_prefix):
             return self.get_response(request)
 
         token = self.header_pattern.match(full_token)
@@ -161,10 +175,13 @@ class APIMiddleware(object):
             return HttpResponse('Invalid authorization header', status=400)
         if request.path.startswith(reverse('admin:index')):
             return HttpResponse('Admin inaccessible', status=403)
+        if not self.hcmus_token_path_allowed(request.path_info):
+            return HttpResponse('API token is only accepted under /api/v2/', status=403)
 
         try:
             id, secret = struct.unpack('>I32s', base64.urlsafe_b64decode(token.group(1)))
-            request.user = User.objects.get(id=id)
+            # HCMUS: tài khoản bị khoá thì token cũng hết hiệu lực.
+            request.user = User.objects.get(id=id, is_active=True)
 
             # User hasn't generated a token
             if not request.user.profile.api_token:
@@ -177,7 +194,10 @@ class APIMiddleware(object):
 
             request._cached_user = request.user
             request.csrf_processing_done = True
-            request.session['2fa_passed'] = True
+            # HCMUS: đánh dấu trên request, KHÔNG ghi cờ 2FA vào phiên. Cookie phiên đi kèm
+            # có thể thuộc tài khoản khác (đăng nhập bằng mật khẩu, chưa qua 2FA); ghi vào
+            # phiên thì một token bất kỳ "mở khoá" 2FA cho phiên đó ở mọi request sau.
+            request.hcmus_token_auth = True
         except (User.DoesNotExist, HTTPError):
             response = HttpResponse('Invalid token')
             response['WWW-Authenticate'] = 'Bearer realm="API"'
